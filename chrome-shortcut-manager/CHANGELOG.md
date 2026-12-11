@@ -2,6 +2,12 @@
 
 Tất cả thay đổi theo từng phiên bản.
 
+## v1.11.12
+- **Nhớ kết quả Social Cache qua các lần khởi động lại và quét lại** (phiếu 3).
+  - Trước đây số Social chỉ nằm trong bộ nhớ nên sau khi app tự cập nhật hoặc bấm "Quét lại" mọi số về 0 dù "Lần cuối" vẫn ghi giờ cũ. Nay kết quả được lưu trong localStorage (`upm_social_cache_v1`) và khôi phục sau mỗi lần quét danh sách Chrome.
+  - Chỉ lưu `loggedIn`, `name`, `id` từng trang (không cookie, mã, email). Chrome đang khóa bằng mã không được lưu và bị bỏ khỏi bản lưu khi khóa thêm. Lần đọc gặp Chrome đang mở (file cookie bị khóa) không ghi đè kết quả cũ. Đổi danh sách trang Social thì xóa bản lưu. Luật tự quét lại sau 7 ngày giữ nguyên.
+  - Module mới `renderer/socialCacheStore.js` (hàm thuần) + 8 test.
+
 ## v1.11.0
 - **Khóa mở Chrome bằng mã + cảnh báo khi mở** (máy dùng chung ở công ty).
   - **Mã CEO** (≥ 8 ký tự, đặt trên từng máy khi bật tính năng, kèm **mã khẩn cấp** hiện 1 lần): mở được mọi Chrome/nhóm đang khóa; cần để khóa, gỡ khóa, cấp lại mã, xóa nhóm đang khóa, xem nhật ký. Không có mã CEO nào nằm trong code/repo.

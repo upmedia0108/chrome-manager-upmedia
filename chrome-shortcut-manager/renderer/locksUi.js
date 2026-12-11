@@ -613,6 +613,7 @@ async function softRescanForLocks() {
     const result = await window.app.scanProfiles();
     allProfiles = result.profiles;
     for (const p of allProfiles) if (isProfileBlocked(p)) delete profileSocialCache[p.profileDirectory];   // không giữ dữ liệu đăng nhập của Chrome khóa
+    if (typeof persistSocialCache === 'function') persistSocialCache();   // bản lưu cũng bỏ Chrome khóa
     updateStats(allProfiles);
   } catch { /* giữ danh sách cũ */ }
   renderSidebar(); applyFilter();
