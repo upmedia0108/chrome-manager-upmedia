@@ -14,6 +14,10 @@ let lastScan = { machineCount: 0, missing: [] }; // kết quả so sánh "Chrome
 
 // ── Changelog — lịch sử phiên bản (mới nhất lên đầu) ──────
 const CHANGELOG = [
+  { v: '1.11.12', items: [
+    'App nhớ kết quả Social đã load: tắt mở lại app hay bấm "Quét lại" thì số Social ở đầu trang, cột trái và từng thẻ vẫn còn, không về 0 như trước',
+    'Chỉ lưu có hoặc không đăng nhập từng trang (không lưu cookie, mã, email), trong bộ nhớ của app trên từng máy. Chrome đang khóa bằng mã không được lưu. Đổi danh sách trang Social thì bản lưu bị xóa, cần load lại',
+  ] },
   { v: '1.11.0', items: [
     'Khóa mở Chrome bằng mã (máy dùng chung): khóa theo nhóm hoặc từng Chrome, mỗi Chrome chỉ 1 lớp khóa. Bấm nút khiên trên thẻ Chrome hoặc cạnh tên nhóm ở cột trái. Bật trong Cài đặt → "Khóa Chrome bằng mã" (đặt mã CEO, nhận mã khẩn cấp 1 lần)',
     'CEO cấp mã 6 số cho từng nhóm / từng Chrome, có nút "Sao chép tin nhắn Fiine" để gửi tay cho nhân sự. Mã CEO mở được mọi Chrome và nhóm đang khóa',
@@ -393,6 +397,7 @@ function renderSidebar() {
       const batch = needed.map(p => ({ dir: p.profileDirectory, profilePath: p.profilePath }));
       const results = await window.app.getSocialStatusBatch(batch, socialSitesConfig);
       Object.assign(profileSocialCache, results);
+      persistSocialCache();
       updateSocialBadgesAll();
       renderSidebar();
     }
@@ -479,6 +484,32 @@ function applyFilter() {
 // ── Social cache management ───────────────────────────────
 const SOCIAL_CACHE_KEY = 'upm_social_cache_time';
 const SOCIAL_CACHE_7D  = 7 * 24 * 60 * 60 * 1000;
+const SOCIAL_STORE_KEY = 'upm_social_cache_v1';   // bản lưu kết quả Social (chỉ loggedIn/name/id từng trang) — v1.11.12
+
+function persistSocialCache() {
+  try {
+    let prev = null;
+    try { prev = JSON.parse(localStorage.getItem(SOCIAL_STORE_KEY) || 'null'); } catch { prev = null; }
+    const store = serializeCache(profileSocialCache, {
+      sites: socialSitesConfig,
+      currentDirs: allProfiles.map(p => p.profileDirectory),
+      blockedDirs: allProfiles.filter(isProfileBlocked).map(p => p.profileDirectory),
+      prev,
+      now: Date.now(),
+    });
+    localStorage.setItem(SOCIAL_STORE_KEY, JSON.stringify(store));
+  } catch { /* không lưu được thì thôi, kết quả vẫn ở bộ nhớ */ }
+}
+
+function restoreSocialCache() {
+  try {
+    return parseStore(localStorage.getItem(SOCIAL_STORE_KEY), {
+      sites: socialSitesConfig,
+      currentDirs: allProfiles.map(p => p.profileDirectory),
+      blockedDirs: allProfiles.filter(isProfileBlocked).map(p => p.profileDirectory),
+    });
+  } catch { return {}; }
+}
 
 function getSocialCacheTime() {
   const v = localStorage.getItem(SOCIAL_CACHE_KEY);
@@ -504,6 +535,7 @@ async function backgroundScanSocial() {
   try {
     const results = await window.app.getSocialStatusBatch(batch, socialSitesConfig);
     Object.assign(profileSocialCache, results);
+    persistSocialCache();
     updateSocialBadgesAll();
     updateSocialStats();
     renderSidebar();
@@ -1092,6 +1124,7 @@ async function buildCard(profile) {
     if (res.success) {
       allProfiles = allProfiles.filter(x=>x.profileDirectory!==dir);
       delete profileSocialCache[dir];
+      persistSocialCache();
       card.remove();
       updateStats(allProfiles); renderSidebar();
       showToast(`Đã xóa tài khoản "${displayName}"`,'warning');
@@ -1153,6 +1186,7 @@ async function openSocialModal(profile, profilePath) {
 
   // Always re-fetch when opening the modal (chrome lock state may have changed)
   profileSocialCache[profile.profileDirectory] = await window.app.getSocialStatus(profilePath, socialSitesConfig);
+  persistSocialCache();
   const sc = profileSocialCache[profile.profileDirectory];
   if (!sc._chromeLocked) {
     const cnt = Object.values(sc).filter(s => s.loggedIn).length;
@@ -1195,6 +1229,7 @@ function renderSocialList(profile, profilePath) {
       btn.textContent = '⏳ Đang xử lý...';
       const newStatus = await window.app.socialStatusKillReopen(profile.profileDirectory, profilePath, socialSitesConfig);
       profileSocialCache[profile.profileDirectory] = newStatus;
+      persistSocialCache();
       // Update card badge
       const cnt = Object.values(newStatus).filter(s => s.loggedIn).length;
       const card = document.querySelector(`[data-profile-dir="${ea(profile.profileDirectory)}"]`);
@@ -1414,6 +1449,7 @@ async function saveSocialSites() {
   socialSitesConfig = tempSocialSites;
   await window.app.saveSocialSites(socialSitesConfig);
   profileSocialCache = {};
+  try { localStorage.removeItem(SOCIAL_STORE_KEY); } catch { /* bỏ qua */ }
   document.getElementById('modal-manage-sites').classList.add('hidden');
   showToast('Đã lưu danh sách site','success');
 }
@@ -1749,9 +1785,9 @@ async function scanProfiles() {
     const result = await window.app.scanProfiles();
     allProfiles = result.profiles;
     lastScan = { machineCount: result.machineCount || 0, missing: result.missing || [] };
-    profileSocialCache = {};
+    profileSocialCache = restoreSocialCache();   // khôi phục kết quả Social đã lưu (v1.11.12)
     extCountCache = null;   // buộc tải lại số tiện ích sau khi quét
-    updateStats(allProfiles); renderSidebar();
+    updateStats(allProfiles); updateSocialStats(); renderSidebar();
     renderScanCompare();
     showState('grid'); applyFilter();
     refreshRunning();
