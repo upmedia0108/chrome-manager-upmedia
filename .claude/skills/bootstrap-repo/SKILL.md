@@ -9,6 +9,7 @@ description: >-
   giao AI cho repo này", hoặc mở một repo mới của UP Media và muốn áp cùng
   phương thức bàn giao đa-AI. KHÔNG dùng cho việc code tính năng thường.
 ---
+> Từ 11/12/2026 không push thẳng main, không dùng work-main:main. Mọi thay đổi đi qua nhánh phieu/ và PR, chỉ Claude gộp sau câu duyệt có số PR của Sếp (AGENTS.md mục 3, 6). Phần checklist tài liệu vẫn dùng.
 
 # SKILL: Bootstrap Repo — repo tự đủ ngữ cảnh cho bàn giao đa-AI
 
