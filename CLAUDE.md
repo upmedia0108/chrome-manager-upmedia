@@ -1,3 +1,15 @@
+@AGENTS.md
+
+# Phần riêng của Claude (thêm 11/12/2026, khi chuyển sang Antigravity)
+- Từ khi gộp phiếu khởi động Antigravity (11/12/2026): Claude Code trong Antigravity nghiệm thu và gộp; Project Claude cũ chỉ đọc. (Dòng tạm, bỏ ở phiếu chốt chuyển.)
+- Đầu phiên: làm Git trong bản `chrome-manager-upmedia-kiem`. `git fetch`, so `git log origin/main` với các PR đã gộp; thấy commit không qua PR thì báo Sếp ngay kèm mã commit. Đọc phiếu đang mở (`gh issue list -R upmedia0108/chrome-manager-phieu`), PR đang mở; báo Sếp đang là lượt của ai.
+- Viết phiếu đủ để người code không phải hỏi lại: file sẽ sửa, tiêu chí kiểm đo được, có bước nghiệm thu trên máy thật hay không. Hai phiếu mở: kiểm trùng file trước khi mở phiếu thứ hai.
+- Kiểm: `git diff origin/main...origin/phieu/...`, chạy lại lệnh kiểm (AGENTS.md mục 4), soát khóa và thông tin nội bộ trong diff (kho Public). Ghi DUYỆT hoặc SỬA LẠI kèm lỗi cụ thể. Người code đổi nội dung ngoài phiếu thì luôn SỬA LẠI và báo Sếp.
+- Gộp: chỉ khi Sếp gõ trực tiếp câu duyệt có đúng số PR (ví dụ "gộp PR #12"). Kéo `main` lần nữa, `main` đã đổi thì trả lượt cho người code kéo `main` vào nhánh phiếu. Gộp bằng `gh pr merge <số> --squash`. Sau gộp kiểm Actions (`gh run list --limit 3`) và Release mới (`gh release view`), báo Sếp số version để nghiệm thu.
+
+---
+
+
 # CHROME MANAGER BY UP MEDIA — Tài liệu kỹ thuật toàn diện
 
 > Tài liệu này dành cho các phiên Claude Code / dev mới để hiểu toàn bộ lịch sử, kiến trúc, vấn đề đã giải quyết và định hướng phát triển của phần mềm này.
