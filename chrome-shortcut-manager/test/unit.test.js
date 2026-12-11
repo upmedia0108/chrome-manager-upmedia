@@ -322,3 +322,69 @@ test('parseWindowList: đọc danh sách cửa sổ (mẫu thật) + phân biệ
   assert.strictEqual(chromeWindows.parseWindowList('').ok, false);
   assert.match(chromeWindows.buildListScript(), /\[UPMWin\]::List\(\)[\s\S]*Write-Output 'END'$/);
 });
+
+// ── renderer/socialCacheStore.js — nhớ kết quả Social qua các lần khởi động (v1.11.12) ──
+const { sitesKey, serializeCache, parseStore } = require('../renderer/socialCacheStore');
+const SC_SITES = [{ id: 'facebook' }, { id: 'tiktok' }];
+const scEntry = (b) => ({ facebook: { loggedIn: b, name: 'Facebook', id: 'facebook' }, tiktok: { loggedIn: false, name: 'TikTok', id: 'tiktok' } });
+
+test('socialCacheStore: sitesKey không phụ thuộc thứ tự', () => {
+  assert.strictEqual(sitesKey([{ id: 'b' }, { id: 'a' }]), 'a,b');
+  assert.strictEqual(sitesKey([{ id: 'a' }, { id: 'b' }]), sitesKey([{ id: 'b' }, { id: 'a' }]));
+  assert.strictEqual(sitesKey(null), '');
+});
+test('socialCacheStore: không lưu thư mục đang khóa (kể cả khác hoa thường) và thư mục không còn', () => {
+  const s = serializeCache(
+    { 'Profile 1': scEntry(true), 'Profile 2': scEntry(true), 'Profile 9': scEntry(true) },
+    { sites: SC_SITES, currentDirs: ['Profile 1', 'Profile 2'], blockedDirs: ['PROFILE 2'], prev: null, now: 5 });
+  assert.deepStrictEqual(Object.keys(s.data), ['Profile 1']);
+  assert.strictEqual(s.v, 1);
+  assert.strictEqual(s.savedAt, 5);
+});
+test('socialCacheStore: mục _chromeLocked giữ mục cũ và không lưu cờ _chromeLocked', () => {
+  const prev = serializeCache({ Default: scEntry(true) }, { sites: SC_SITES, currentDirs: ['Default'], now: 1 });
+  const s = serializeCache({ Default: { _chromeLocked: true, facebook: { loggedIn: false, name: 'Facebook', id: 'facebook' } } },
+    { sites: SC_SITES, currentDirs: ['Default'], prev, now: 2 });
+  assert.strictEqual(s.data.Default.facebook.loggedIn, true);
+  assert.ok(!JSON.stringify(s).includes('_chromeLocked'));
+  const s2 = serializeCache({ Default: { _chromeLocked: true } }, { sites: SC_SITES, currentDirs: ['Default'], prev: null, now: 3 });
+  assert.deepStrictEqual(s2.data, {});
+});
+test('socialCacheStore: kết quả mới ghi đè mục cũ; prev khác sitesKey bị bỏ', () => {
+  const prev = serializeCache({ Default: scEntry(true), P1: scEntry(true) }, { sites: SC_SITES, currentDirs: ['Default', 'P1'], now: 1 });
+  const s = serializeCache({ Default: scEntry(false) }, { sites: SC_SITES, currentDirs: ['Default', 'P1'], prev, now: 2 });
+  assert.strictEqual(s.data.Default.facebook.loggedIn, false);
+  assert.strictEqual(s.data.P1.facebook.loggedIn, true);
+  const s3 = serializeCache({}, { sites: [{ id: 'x' }], currentDirs: ['Default', 'P1'], prev, now: 3 });
+  assert.deepStrictEqual(s3.data, {});
+});
+test('socialCacheStore: mỗi trang chỉ lưu loggedIn, name, id (không cookie, mã, email)', () => {
+  const s = serializeCache(
+    { Default: { facebook: { loggedIn: 1, name: 'Facebook', id: 'facebook', via: 'cdp', cookie: 'abc', email: 'a@b.c', note: 'x', decrypted: 'zzz' } } },
+    { sites: SC_SITES, currentDirs: ['Default'], now: 1 });
+  assert.deepStrictEqual(s.data.Default.facebook, { loggedIn: true, name: 'Facebook', id: 'facebook' });
+  const txt = JSON.stringify(s);
+  assert.ok(!/cookie|email|decrypted|via/.test(txt));
+});
+test('socialCacheStore: parseStore lọc theo currentDirs và blockedDirs', () => {
+  const raw = JSON.stringify(serializeCache(
+    { A: scEntry(true), B: scEntry(true), C: scEntry(true) }, { sites: SC_SITES, currentDirs: ['A', 'B', 'C'], now: 1 }));
+  const r = parseStore(raw, { sites: SC_SITES, currentDirs: ['a', 'B'], blockedDirs: ['b'] });
+  assert.deepStrictEqual(Object.keys(r), ['A']);
+});
+test('socialCacheStore: parseStore trả {} khi JSON hỏng, sai v, khác sitesKey, hoặc đầu vào lạ', () => {
+  const good = serializeCache({ A: scEntry(true) }, { sites: SC_SITES, currentDirs: ['A'], now: 1 });
+  const o = { sites: SC_SITES, currentDirs: ['A'] };
+  assert.deepStrictEqual(parseStore('{hỏng', o), {});
+  assert.deepStrictEqual(parseStore(JSON.stringify({ ...good, v: 2 }), o), {});
+  assert.deepStrictEqual(parseStore(JSON.stringify(good), { sites: [{ id: 'khac' }], currentDirs: ['A'] }), {});
+  assert.deepStrictEqual(parseStore(null, o), {});
+  assert.deepStrictEqual(parseStore(undefined, undefined), {});
+  assert.deepStrictEqual(parseStore('[]', o), {});
+  assert.deepStrictEqual(parseStore(JSON.stringify({ v: 1, sitesKey: good.sitesKey, data: 5 }), o), {});
+});
+test('socialCacheStore: ghi rồi đọc lại ra đúng dữ liệu', () => {
+  const cache = { A: scEntry(true), B: scEntry(false) };
+  const raw = JSON.stringify(serializeCache(cache, { sites: SC_SITES, currentDirs: ['A', 'B'], now: 1 }));
+  assert.deepStrictEqual(parseStore(raw, { sites: SC_SITES, currentDirs: ['A', 'B'] }), cache);
+});
