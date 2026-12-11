@@ -10,6 +10,7 @@
 | _(chưa ghi)_ | v1.8.49 | _(n/a)_ | v1.8.49 | Máy owner | Tuyen Thanh | ✅ Đã dùng để force-install cookie extension (Web Store ID) thành công |
 | 11/08/2026 | **v1.8.56** | `13a9b25` | v1.8.56 | Máy owner | Tuyen Thanh | ✅ Đã cài & nghiệm thu — **mọi chức năng đều khả dụng** |
 | _(chờ)_ | **v1.9.0** | _(repo mới)_ | _(chờ CI)_ | Máy owner | — | ⏳ CHƯA nghiệm thu — build đầu tiên trên repo riêng `chrome-manager-upmedia`; cần test: ghim profile, box so sánh quét, Basic/Pro, chống mở trùng (Win 11 24H2) |
+| 12/12/2026 | **v1.11.10** | `5664a68` | v1.11.10 | Máy công ty | Sếp | Đạt — phiếu 1 (chỉ đổi tài liệu, mã app như v1.11.9) |
 
 ## Hạng mục cần nghiệm thu trên Windows thật (bản v1.8.50 → v1.8.56)
 

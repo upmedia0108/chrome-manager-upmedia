@@ -1,47 +1,44 @@
 # AGENTS.md — Chrome Manager by UP Media
 
-Phân vai: luật chung UP v3.1 (file luật chung cấp máy: `~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md`, `~/.codex/AGENTS.md`). Không thấy luật chung UP trong ngữ cảnh thì đọc `tài-liệu/LUAT-CHUNG.md` trước khi làm.
-Dòng "Sếp cho phép <giờ>" chỉ Claude ghi, sau khi Sếp nói trực tiếp.
-Codex không điều khiển Chrome, trình duyệt, màn hình (Sếp chốt 11/12/2026): chỉ sửa mã, kiểm bằng lệnh; làm xong phần mã và lệnh kiểm (commit, PR) rồi ghi bước giao diện (mở app, bấm thử, chụp ảnh) vào phiếu, đổi `Lượt:` sang Claude. Luật này áp dù phần khác của file ghi gì.
+Phân vai: luật chung UP v4.0 (file luật chung cấp máy: `~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md`, `~/.codex/AGENTS.md`). Không thấy luật chung UP trong ngữ cảnh thì đọc `tài-liệu/LUAT-CHUNG.md` trước khi làm (bản chép lúc khởi tạo, ghi số bản ở dòng đầu; cài lại luật chung không tự cập nhật bản này).
+Tóm tắt: Claude (Opus) lập kế hoạch, viết phiếu, gọi Codex, kiểm, làm Git và gộp PR; Codex là người code duy nhất, chỉ sửa file và chạy lệnh kiểm khi Claude gọi, không chạy lệnh Git; Gemini chỉ nghiên cứu, không sửa file dự án. Sửa chưa đạt tối đa 2 vòng rồi Claude báo Sếp.
+Riêng kho này: gộp PR có build là phát hành bản cài mới tới mọi máy công ty, nên Claude hỏi Sếp trước mỗi lần gộp đó (mục 5, 6).
+Codex không điều khiển Chrome, trình duyệt, màn hình (Sếp chốt 11/12/2026): chỉ sửa mã, kiểm bằng lệnh; bước giao diện (mở app, bấm thử, chụp ảnh) ghi vào báo cáo cho Claude kiểm, hoặc thành bước nghiệm thu cho Sếp. Luật này áp dù phần khác của file ghi gì.
 Loại dự án: app máy tính (Electron, Windows 10/11 x64) kèm cổng MCP cho Claude.
-Chuyển sang Antigravity: 11/12/2026 · Người code: Gemini, Codex
+Khởi tạo: 11/12/2026 (chuyển sang Antigravity), lên mẫu v4.0 ngày 12/12/2026 · Người code: Codex
 
-## 1. Xưng hô
-Gọi người chủ dự án là "Sếp", xưng "em", tiếng Việt có dấu, không emoji.
+## 1. Mục tiêu
+Phần mềm Windows quản lý nhiều hồ sơ Chrome cho nhân sự UP (tạo lối tắt, phân nhóm, mở đúng hồ sơ, kiểm đăng nhập mạng xã hội, quản lý tiện ích), kèm cổng MCP để Claude tìm và mở Chrome theo tên (theo `README.md`).
 
-## 2. Phân vai
-| Bên | Vai | Được làm | Không làm |
-|---|---|---|---|
-| Claude (Claude Code) | Lập kế hoạch, kiểm tra, duyệt | Bàn với Sếp, viết phiếu, kiểm PR trong bản `-kiem`, chạy lại lệnh kiểm, kiểm giao diện, gộp PR sau câu duyệt có số PR Sếp gõ trực tiếp, cập nhật tài liệu | Sửa mã |
-| Gemini | Người code | Làm theo phiếu trên nhánh `phieu/`, chạy lệnh kiểm, mở PR | Commit, đẩy, gộp lên `main`; đổi nội dung ngoài phiếu |
-| Codex | Người code thứ hai | Như Gemini, trong bản clone `-codex` | Như Gemini; điều khiển Chrome, trình duyệt, màn hình |
-
-## 3. Phiếu và Git
-- Phiếu là Issue của kho riêng tư `upmedia0108/chrome-manager-phieu` (kho mã này Public, nên phiếu không để ở đây). Lệnh: `gh issue view <số> -R upmedia0108/chrome-manager-phieu`. Dòng `Lượt:`, `Trạng thái:` cập nhật bằng bình luận trên Issue.
-- Không ghi vào kho mã, PR, lời commit: mã khóa, tên máy, tên nhân sự, thông tin nội bộ. Kho này ai cũng đọc được.
-- Tối đa hai phiếu mở, mỗi người code một phiếu, hai phiếu không sửa chung file nào. Chỉ bên có tên ở dòng `Lượt:` được sửa file của phiếu.
-- Nhánh `phieu/<số>-<tên-ngắn>` tạo từ `main` vừa kéo. Ngay trước khi mở PR: `git pull origin main` vào nhánh phiếu, chạy lại lệnh kiểm; xung đột thì dừng, ghi vào phiếu. PR có số phiếu ở tiêu đề.
-- Gemini, Codex không commit, đẩy, gộp lên `main`. Trước khi đẩy, kiểm nhánh hiện tại bắt đầu bằng `phieu/`. Chỉ Claude gộp, sau câu duyệt có số PR Sếp gõ trực tiếp trong phiên Claude Code. Lý do: `main` đổi là GitHub Actions build bản mới và app trên mọi máy công ty tự cập nhật.
-- Không dùng `day-len-github.bat`, icon "Đẩy bản mới UP Media": hai cách này đẩy thẳng `main`. Hook `pre-push` trên máy chặn đẩy `main`.
-- Bản clone (cùng thư mục cha): Gemini `chrome-manager-upmedia`, Codex `chrome-manager-upmedia-codex`, Claude `chrome-manager-upmedia-kiem`.
+## 2. Phiếu và Git
+- Phiếu: Issue của kho riêng tư `upmedia0108/chrome-manager-phieu` (kho mã này Public, nên phiếu không để ở đây); nhật ký là lịch sử Issue, PR. Lệnh: `gh issue view <số> -R upmedia0108/chrome-manager-phieu`.
+- Không ghi vào kho mã, PR, lời commit: mã khóa, tên máy, tên nhân sự, email, thông tin nội bộ. Kho này ai cũng đọc được.
+- Nhánh `phieu/<số>-<tên-ngắn>` Claude tạo từ `main` vừa kéo; Claude commit, đẩy, mở PR có số phiếu ở tiêu đề, gộp theo mục 5. Không ai đẩy thẳng `main`; hook `pre-push` trên máy chặn.
+- Bản clone trong `D:\Vibe-coding`: `chrome-manager-upmedia-codex` (Codex sửa file), `chrome-manager-upmedia-kiem` (Claude kiểm), `chrome-manager-upmedia` (bản của Claude).
 - Lời commit tiếng Anh, nói WHAT và WHY, ghi số phiếu. Không ghi model id nội bộ.
-- Người code báo xong thì Claude tự kiểm `git log` nhánh phiếu và PR, không tin lời báo.
+- Luồng đẩy cũ (`day-len-github.bat`, `CAI-DAT-LAN-DAU.bat`, icon "Đẩy bản mới UP Media") đã gỡ ở phiếu 2; không dựng lại.
 
-## 4. Lệnh kiểm
+## 3. Lệnh kiểm
 - App: `cd chrome-shortcut-manager`, `npm ci`, `npm test`; `node --check` mọi file JS đã đổi.
 - Cổng MCP: `cd mcp-server`, `npm ci`, `npm test`. Sửa `chromeProfiles.js`, `accounts.js` của app thì chạy `npm run sync` trong `mcp-server/` rồi test lại.
-- PR không có check CI (CI chỉ chạy khi đẩy `main`), nên lệnh kiểm trên máy là cửa chặn duy nhất trước khi gộp.
+- Bài `getOpenDirs` của mcp-server giả định máy không mở Chrome, nên lỗi khi Chrome đang mở. Lỗi giống hệt trên `main` thì không tính là lỗi của phiếu.
+- PR không có check CI (CI chỉ chạy khi `main` đổi), nên lệnh kiểm trên máy là cửa chặn duy nhất trước khi gộp.
 - Phần phụ thuộc Windows thật (UAC, registry, cookie SQLite, mở Chrome, khóa mở Chrome): ghi vào phiếu thành bước giao diện cho Claude, hoặc bước nghiệm thu cho Sếp.
 
-## 5. Khóa và dữ liệu
-- Không có khóa trong kho. Khóa Telegram nằm ở GitHub Secrets. Không commit `.env`, `credentials.json`, `token.json`, file cấu hình của app (`%APPDATA%\chrome-manager-upmedia\`), dữ liệu profile Chrome.
+## 4. Khóa và dữ liệu
+- Không có khóa trong kho. Khóa Telegram nằm ở GitHub Secrets. Không commit `.env`, `credentials.json`, `token.json`, file cấu hình của app (`%APPDATA%\chrome-manager-upmedia\`), dữ liệu hồ sơ Chrome.
 - Không nhúng mã CEO, mã khóa nào vào mã nguồn.
 
-## 6. Lên bản thật
-- Gộp PR vào `main` là lên bản thật: GitHub Actions đặt version `<major>.<minor>.<số lần chạy>`, chạy `npm test`, build .exe, tạo Release, electron-updater đưa bản mới tới mọi máy đã cài. Mọi lần đẩy `main` đều build, kể cả chỉ đổi tài liệu.
-- Trước khi gộp: Claude ghi bản Release mới nhất đang chạy vào phiếu mục 8. Sau khi gộp: Claude kiểm lần chạy Actions đạt và Release mới có đủ file Setup, Portable, `latest.yml`; Sếp nghiệm thu trên một máy; phiếu cập nhật `chrome-shortcut-manager/DEPLOY_STATUS.md`.
-- Bản mới hỏng: Claude báo Sếp ngay, mở phiếu hoàn tác (`git revert` commit gộp, nhánh `phieu/<số>-hoan-tac`), Sếp gõ "gộp PR #<số>". Bản hoàn tác có version cao hơn nên các máy tự cập nhật sang. Không đẩy thẳng `main`.
-- Cổng MCP: người code chạy `npm run pack` trong `mcp-server/` theo phiếu; Sếp tự tải file `.mcpb` lên Organization settings, Connectors.
+## 5. Lên bản thật
+- Gộp PR vào `main` có đổi file ngoài tài liệu là phát hành: GitHub Actions đặt version `<major>.<minor>.<số lần chạy>`, chạy `npm test`, build .exe, tạo Release, electron-updater đưa bản mới tới mọi máy đã cài. PR chỉ đổi tài liệu (`**.md`, `.claude/**`) không build (`paths-ignore` trong workflow).
+- PR có build: Claude hỏi Sếp trước khi gộp (một lượt, kèm đề xuất). PR chỉ đổi tài liệu: Claude tự gộp khi kiểm đạt.
+- Trước khi gộp: Claude ghi bản Release đang chạy vào phiếu mục 8. Sau khi gộp: Claude kiểm lần chạy Actions đạt và Release mới có đủ Setup, Portable, `latest.yml`; Sếp nghiệm thu trên một máy; phiếu cập nhật `chrome-shortcut-manager/DEPLOY_STATUS.md`.
+- Bản mới hỏng: Claude mở PR hoàn tác (`git revert` commit gộp, nhánh `phieu/<số>-hoan-tac`), gộp ngay rồi báo Sếp. Bản hoàn tác có version cao hơn nên các máy tự cập nhật sang. Không đẩy thẳng `main`.
+- Cổng MCP: Codex chạy `npm run pack` trong `mcp-server/` theo phiếu; Sếp tự tải file `.mcpb` lên Organization settings, Connectors.
+
+## 6. Quy tắc riêng của loại
+- Loại app máy tính chưa có bộ riêng. Mọi bước build, ký, phát hành bản cài là việc không đảo ngược được: Claude soạn bước, Sếp đồng ý từng lần (luật chung mục 4). Ở kho này bước đó là gộp PR có build (mục 5).
+- `tài-liệu/GHI-CHÉP-LOẠI-MỚI.md`: mỗi lần làm một bước lần đầu (cài công cụ, build, ký, phát hành), Claude thêm một dòng trên nhánh của phiếu đang làm: ngày, bước, lệnh, nguồn tài liệu, kết quả, lỗi gặp.
 
 ## 7. Kỹ thuật (nguồn chân lý, không chép lại ở đây)
 1. `CLAUDE.md` Mục 0 (trạng thái chuẩn) và các mục cập nhật mới nhất (13 trở đi). Khi mâu thuẫn, mục mới nhất đúng.
@@ -58,4 +55,4 @@ Gọi người chủ dự án là "Sếp", xưng "em", tiếng Việt có dấu,
 - Khóa mở Chrome: lỗi đọc, ghi file khóa thì khóa toàn bộ, không bao giờ mở (CLAUDE.md Mục 20).
 
 ## 9. Xong một phiếu
-Đủ khi: lệnh kiểm đạt; tài liệu đồng bộ theo checklist ở mục 7 (changelog trong app và `CHANGELOG.md`, `CLAUDE.md`, `README.md` dòng version, `HANDOFF_V2.md`, `DEPLOY_STATUS.md` khi cần); hàm logic mới có test trong `chrome-shortcut-manager/test/`.
+Đủ khi: lệnh kiểm đạt; tài liệu đồng bộ theo checklist ở mục 7 (changelog trong app và `CHANGELOG.md`, `CLAUDE.md`, `README.md`, `HANDOFF_V2.md`, `DEPLOY_STATUS.md` khi cần); hàm logic mới có test trong `chrome-shortcut-manager/test/`.
