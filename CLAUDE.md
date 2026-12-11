@@ -36,6 +36,7 @@
 - **"Dọn tiện ích McAfee/IDM" (Mục 3.7) ĐÃ GỠ**, thay bằng Quản lý tiện ích tổng quát (xóa/nhân bản/bỏ chặn — Mục 13). `EXEMPT_NAMES` (Mục 8.1) **KHÔNG còn hiệu lực bắt buộc**.
 - **Cài cookie extension qua Web Store: ĐÃ XONG** (Unlisted, ID `bkdigiggjmpomfoeafbbgpipjennbhen`). Không còn là "định hướng".
 - **Chạy Admin, phím tắt, typeahead danh mục, chống mở trùng Chrome, icon header, menu "Chức năng"** → Mục 14.
+- **Social Cache nay được LƯU qua các lần khởi động lại** (localStorage `upm_social_cache_v1`), không còn "chỉ trong bộ nhớ" như Mục 13.6 và Mục 6 mô tả → Mục 21.
 
 **Điều KHÔNG đổi (constraint vẫn còn hiệu lực):** brand UP Media (Mục 5) · không xóa cookie/mật khẩu khi clear cache (8.2) · Chrome path cứng (8.3) · Windows-only · Chrome 130+ tắt CDP, 137+ chặn `--load-extension`.
 
@@ -849,3 +850,13 @@ Ctrl+F tìm kiếm · Ctrl+N thêm Chrome · Ctrl+O đổi kiểu hiển thị �
 - [ ] Tắt app, xóa `locks.json` (hoặc sửa bằng Notepad) → mở lại app → thanh vàng "đã khôi phục", khóa còn nguyên
 - [ ] Tắt app, đổi tên `lock.key` thành `lock.key.bak` → mở lại → thanh đỏ, khóa toàn bộ → nhập mã CEO → khôi phục, khóa cũ còn (sau đó xóa `lock.key.bak`)
 - [ ] Cổng MCP 1.3.0: "Mở Chrome <tên Chrome đang khóa>" → Claude báo đang khóa, không mở; Chrome có cảnh báo → Claude đọc cảnh báo trước khi mở
+
+## 21. CẬP NHẬT v1.11.12 (nhớ kết quả Social Cache)
+
+> Nhu cầu (Sếp chốt 12/12/2026, phiếu 3): sau khi app tự cập nhật hay bấm "Quét lại", số Social không được về 0 trong khi "Lần cuối" vẫn ghi giờ cũ.
+
+- `renderer/socialCacheStore.js` (nạp trước `locksUi.js`): hàm thuần `sitesKey`, `serializeCache`, `parseStore` (module.exports cho test, gắn `window` cho renderer). Mỗi trang chỉ lưu `{ loggedIn, name, id }` — không cookie, mã, email, ghi chú.
+- `renderer.js`: khóa localStorage `upm_social_cache_v1`; `persistSocialCache()` (ghi, gộp với bản cũ) và `restoreSocialCache()` (đọc). `scanProfiles()` khôi phục thay vì gán `{}`, rồi gọi `updateSocialStats()` + `renderSidebar()` + `applyFilter()`. Gọi `persistSocialCache()` sau: `backgroundScanSocial`, tải theo lô khi bấm "Có Social", mở modal Social, "Đóng Chrome, đọc cookie, mở lại", xóa tài khoản. `saveSocialSites()` xóa bản lưu.
+- Luật: Chrome đang khóa bằng mã không được lưu/khôi phục (`softRescanForLocks` trong `locksUi.js` cũng gọi lại `persistSocialCache()`); mục `_chromeLocked` (Chrome đang mở khóa file cookie) không ghi đè kết quả cũ; đổi danh sách trang Social thì bản lưu bị bỏ (`sitesKey` khác). Luật tự quét 7 ngày và `upm_social_cache_time` không đổi.
+- Test: thêm 8 bài `socialCacheStore` vào `test/unit.test.js`.
+- Cần nghiệm thu trên Windows thật: bấm "Load Social Cache" thấy số; tắt mở lại app số vẫn còn; bấm "Quét lại" số vẫn còn; khóa một Chrome bằng mã thì Chrome đó không hiện Social.
