@@ -9,7 +9,7 @@ description: >-
   người dùng nói "nâng cấp", "thêm chức năng", "sửa lỗi", "ra bản mới", "build",
   "phát hành", "deploy app", hoặc mô tả một tính năng cần đưa vào phần mềm.
 ---
-> Từ 11/12/2026 không push thẳng main, không dùng work-main:main. Mọi thay đổi đi qua nhánh phieu/ và PR, chỉ Claude gộp sau câu duyệt có số PR của Sếp (AGENTS.md mục 3, 6). Phần checklist tài liệu vẫn dùng.
+> Từ 11/12/2026 không push thẳng main, không dùng work-main:main. Mọi thay đổi đi qua nhánh phieu/ và PR theo AGENTS.md mục 2, 5 (luật chung UP v4.0). Phần checklist tài liệu vẫn dùng.
 
 # SKILL: Ship UP Media App (Claude Code → GitHub → CI → Telegram → PC)
 
