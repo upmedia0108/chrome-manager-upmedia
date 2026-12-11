@@ -3,6 +3,10 @@ name: Build Chrome Manager
 on:
   push:
     branches: [main]
+    # Chỉ đổi tài liệu (*.md, .claude/) thì không build bản mới
+    paths-ignore:
+      - '**.md'
+      - '.claude/**'
   workflow_dispatch:
 
 permissions:

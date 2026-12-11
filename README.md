@@ -4,13 +4,11 @@ Phần mềm desktop Windows (Electron) quản lý nhiều Chrome profile: tạo
 
 - **Mã nguồn ứng dụng:** thư mục [`chrome-shortcut-manager/`](chrome-shortcut-manager/)
 - **Tài liệu kỹ thuật đầy đủ:** [`CLAUDE.md`](CLAUDE.md) (đọc Mục 0 trước)
-- **Hướng dẫn đẩy lên GitHub (không rành tech):** [`HUONG-DAN-GITHUB.txt`](HUONG-DAN-GITHUB.txt)
 - **Cổng MCP cho Claude (Claude tìm & mở Chrome theo tên):** [`mcp-server/README.md`](mcp-server/README.md) — file cài `mcp-server/dist/*.mcpb`
-- **Phiên bản hiện tại:** v1.10.6
+- **Phiên bản hiện tại:** xem Release mới nhất trên GitHub (app tự cập nhật)
 
-## Đẩy thay đổi lên GitHub
-- Lần đầu: chạy `CAI-DAT-LAN-DAU.bat` (xem `HUONG-DAN-GITHUB.txt`).
-- Về sau: bấm đúp `day-len-github.bat` → tự commit + push → CI tự build `.exe` + Release + Telegram.
+## Đưa thay đổi lên GitHub
+Mọi thay đổi đi qua nhánh `phieu/` và PR theo [`AGENTS.md`](AGENTS.md) (mục 2, 5). Không đẩy thẳng `main`.
 
 ## Chạy / build cho developer
 ```bash
