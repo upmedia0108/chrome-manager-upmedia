@@ -14,6 +14,9 @@ let lastScan = { machineCount: 0, missing: [] }; // kết quả so sánh "Chrome
 
 // ── Changelog — lịch sử phiên bản (mới nhất lên đầu) ──────
 const CHANGELOG = [
+  { v: '2.1.0', items: [
+    'Tổ chức lại bên trong thành lõi và mô-đun (chuẩn bị dịch vụ nền). Cách dùng không đổi. Kết quả quét mạng xã hội, dung lượng bộ nhớ đệm, số lần mở chuyển sang kho trạng thái của app.',
+  ] },
   { v: '2.0.0', items: [
     'Đổi tên thành UP Core PM. Kho cập nhật mới: UP-Media-Agency/up-core-pm. Dữ liệu, hồ sơ Chrome, nhóm, khóa giữ nguyên.',
   ] },
@@ -222,12 +225,61 @@ function clearSearchInput() {
   if (el) el.value = '';
 }
 
+// ── Kho trạng thái của app (v2.1.0) cho 3 nhóm trạng thái: Social Cache, dung lượng, số lần mở ──
+// Lưu qua window.app.stateGet/stateSet (không gian "chrome-giao-dien"), mỗi nhóm một khóa. Giữ bản sao chuỗi JSON
+// trong bộ nhớ để các hàm cũ đọc đồng bộ như với localStorage. Lần đầu (chưa có dấu đã chuyển): chép dữ liệu
+// localStorage sang kho, để nguyên localStorage (phòng khi quay về bản cũ). Đọc kho lỗi → dùng localStorage như cũ.
+const KHO_KHONG_GIAN = 'chrome-giao-dien';
+const KHO_KHOA_GIAO_DIEN = { upm_social_cache_v1: 'social-cache', upm_cache_sizes: 'cache-sizes', upm_open_counts: 'open-counts' };
+const KHO_DAU_DA_CHUYEN = 'da-chuyen-tu-localstorage';
+const _khoBanSao = {};      // khóa localStorage cũ → chuỗi JSON đang có trong kho
+let _khoSanSang = false;    // false: chưa nạp hoặc kho lỗi → đọc, ghi localStorage như bản cũ
+async function napKhoGiaoDien() {
+  try {
+    if (!window.app.stateGet || !window.app.stateSet) throw new Error('Thiếu API kho trạng thái');
+    const daChuyen = await window.app.stateGet(KHO_KHONG_GIAN, KHO_DAU_DA_CHUYEN, false);
+    const banSao = {};
+    for (const [lsKey, khoa] of Object.entries(KHO_KHOA_GIAO_DIEN)) {
+      let v = await window.app.stateGet(KHO_KHONG_GIAN, khoa, null);
+      if (v == null && !daChuyen) {
+        let parsed = null;
+        try { parsed = JSON.parse(localStorage.getItem(lsKey) || 'null'); } catch { parsed = null; }
+        if (parsed != null) { await window.app.stateSet(KHO_KHONG_GIAN, khoa, parsed); v = parsed; }
+      }
+      if (v != null) banSao[lsKey] = JSON.stringify(v);
+    }
+    if (!daChuyen) await window.app.stateSet(KHO_KHONG_GIAN, KHO_DAU_DA_CHUYEN, true);
+    Object.assign(_khoBanSao, banSao);
+    _khoSanSang = true;
+  } catch (e) {
+    console.warn('[kho] không đọc được kho trạng thái, dùng localStorage', e);
+    _khoSanSang = false;
+  }
+  _cacheSizeStore = null; _openCountStore = null;   // đọc lại từ nguồn vừa chọn
+}
+function khoDoc(lsKey) {
+  if (!_khoSanSang) return localStorage.getItem(lsKey);
+  return Object.prototype.hasOwnProperty.call(_khoBanSao, lsKey) ? _khoBanSao[lsKey] : null;
+}
+function khoGhi(lsKey, raw) {
+  if (!_khoSanSang) { localStorage.setItem(lsKey, raw); return; }
+  _khoBanSao[lsKey] = raw;
+  let v;
+  try { v = JSON.parse(raw); } catch { return; }
+  window.app.stateSet(KHO_KHONG_GIAN, KHO_KHOA_GIAO_DIEN[lsKey], v).catch(e => console.warn('[kho] ghi lỗi', e));
+}
+function khoXoa(lsKey) {
+  if (!_khoSanSang) { localStorage.removeItem(lsKey); return; }
+  delete _khoBanSao[lsKey];
+  window.app.stateSet(KHO_KHONG_GIAN, KHO_KHOA_GIAO_DIEN[lsKey], null).catch(e => console.warn('[kho] xóa lỗi', e));
+}
+
 // ── Per-profile cache-size store (persisted, no auto-scan) ─
 const CACHE_SIZE_KEY = 'upm_cache_sizes';
 let _cacheSizeStore = null;
 function loadCacheSizeStore() {
   if (_cacheSizeStore) return _cacheSizeStore;
-  try { _cacheSizeStore = JSON.parse(localStorage.getItem(CACHE_SIZE_KEY)) || {}; }
+  try { _cacheSizeStore = JSON.parse(khoDoc(CACHE_SIZE_KEY)) || {}; }
   catch { _cacheSizeStore = {}; }
   return _cacheSizeStore;
 }
@@ -238,7 +290,7 @@ function getCacheSizeCache(dir) {
 function setCacheSizeCache(dir, size) {
   const store = loadCacheSizeStore();
   store[dir] = { size, at: Date.now() };
-  localStorage.setItem(CACHE_SIZE_KEY, JSON.stringify(store));
+  khoGhi(CACHE_SIZE_KEY, JSON.stringify(store));
 }
 
 // ── Open-count store (đếm số lần mở Chrome mỗi profile) ────
@@ -246,7 +298,7 @@ const OPEN_COUNT_KEY = 'upm_open_counts';
 let _openCountStore = null;
 function loadOpenCounts() {
   if (_openCountStore) return _openCountStore;
-  try { _openCountStore = JSON.parse(localStorage.getItem(OPEN_COUNT_KEY)) || {}; }
+  try { _openCountStore = JSON.parse(khoDoc(OPEN_COUNT_KEY)) || {}; }
   catch { _openCountStore = {}; }
   return _openCountStore;
 }
@@ -254,7 +306,7 @@ function getOpenCount(dir) { return loadOpenCounts()[dir] || 0; }
 function bumpOpenCount(dir, n = 1) {
   const store = loadOpenCounts();
   store[dir] = (store[dir] || 0) + n;
-  localStorage.setItem(OPEN_COUNT_KEY, JSON.stringify(store));
+  khoGhi(OPEN_COUNT_KEY, JSON.stringify(store));
 }
 
 // ── Toast ─────────────────────────────────────────────────
@@ -512,7 +564,7 @@ const SOCIAL_STORE_KEY = 'upm_social_cache_v1';   // bản lưu kết quả Soci
 function persistSocialCache() {
   try {
     let prev = null;
-    try { prev = JSON.parse(localStorage.getItem(SOCIAL_STORE_KEY) || 'null'); } catch { prev = null; }
+    try { prev = JSON.parse(khoDoc(SOCIAL_STORE_KEY) || 'null'); } catch { prev = null; }
     const store = serializeCache(profileSocialCache, {
       sites: socialSitesConfig,
       currentDirs: allProfiles.map(p => p.profileDirectory),
@@ -520,13 +572,13 @@ function persistSocialCache() {
       prev,
       now: Date.now(),
     });
-    localStorage.setItem(SOCIAL_STORE_KEY, JSON.stringify(store));
+    khoGhi(SOCIAL_STORE_KEY, JSON.stringify(store));
   } catch { /* không lưu được thì thôi, kết quả vẫn ở bộ nhớ */ }
 }
 
 function restoreSocialCache() {
   try {
-    return parseStore(localStorage.getItem(SOCIAL_STORE_KEY), {
+    return parseStore(khoDoc(SOCIAL_STORE_KEY), {
       sites: socialSitesConfig,
       currentDirs: allProfiles.map(p => p.profileDirectory),
       blockedDirs: allProfiles.filter(isProfileBlocked).map(p => p.profileDirectory),
@@ -1472,7 +1524,7 @@ async function saveSocialSites() {
   socialSitesConfig = tempSocialSites;
   await window.app.saveSocialSites(socialSitesConfig);
   profileSocialCache = {};
-  try { localStorage.removeItem(SOCIAL_STORE_KEY); } catch { /* bỏ qua */ }
+  try { khoXoa(SOCIAL_STORE_KEY); } catch { /* bỏ qua */ }
   document.getElementById('modal-manage-sites').classList.add('hidden');
   showToast('Đã lưu danh sách site','success');
 }
@@ -2759,6 +2811,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     window.app.getGroupSubs(),
     window.app.getSocialSites(),
     window.app.getVersion(),
+    napKhoGiaoDien(),   // kho trạng thái (Social Cache, dung lượng, số lần mở) — nạp trước scanProfiles()
   ]);
   allGroups = groups; allGroupSubs = subs; socialSitesConfig = sites;
   const verEl = document.getElementById('app-version');

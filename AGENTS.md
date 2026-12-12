@@ -46,6 +46,7 @@ UP Core PM (tên cũ Chrome Manager by UP Media): phần mềm Windows quản l�
 3. `chrome-shortcut-manager/HANDOFF_V2.md`, `CHANGELOG.md`, `HISTORY.md`, `DEPLOY_STATUS.md`.
 4. `mcp-server/README.md` và `CLAUDE.md` Mục 18 cho cổng MCP.
 5. Checklist tài liệu cuối phiếu: `.claude/skills/ship-upmedia/SKILL.md` Mục 4 (phần commit, đẩy `main` ở skill đó không còn dùng).
+6. `tài-liệu/KIEN-TRUC.md`: lõi, mô-đun, vai trò máy, kho trạng thái, cách thêm mô-đun (từ v2.1.0).
 
 ## 8. Ràng buộc không được vi phạm
 - Brand UP Media trong app: xanh `#0E5A2A`, vàng `#FFE66D`, kem `#F5F0E8`; nút bo tròn; thanh caro dưới header; font Unbounded (tiêu đề) và Be Vietnam Pro (nội dung).

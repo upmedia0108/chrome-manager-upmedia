@@ -96,5 +96,9 @@ contextBridge.exposeInMainWorld('app', {
   devPkgRun: (slug, action, dirs, options) => ipcRenderer.invoke('dev-pkg-run', slug, action, dirs, options),
   devPkgStop: () => ipcRenderer.invoke('dev-pkg-stop'),
   onDevPkgProgress: (cb) => ipcRenderer.on('dev-pkg-progress', (_, d) => cb(d)),
+  // Lõi (v2.1.0): trạng thái mô-đun + kho trạng thái (chỉ không gian chrome-giao-dien)
+  getModuleStatus: () => ipcRenderer.invoke('core-trang-thai-mo-dun'),
+  stateGet: (khongGian, khoa, macDinh) => ipcRenderer.invoke('kho-doc', khongGian, khoa, macDinh),
+  stateSet: (khongGian, khoa, giaTri) => ipcRenderer.invoke('kho-ghi', khongGian, khoa, giaTri),
 });
 }

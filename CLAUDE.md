@@ -16,6 +16,7 @@
 > Cập nhật lần cuối: **v1.11.0** (khóa mở Chrome bằng mã + cảnh báo khi mở + phát hiện sửa file — **Mục 20**). Trước đó **v1.10.6** (sửa nhận diện Chrome đang mở theo từng profile + nhảy đúng cửa sổ — Mục 19). Trước đó **v1.10.0** (định vị Chrome đang mở + đồng bộ tên lên Chrome — Mục 17). Trước đó v1.9.4 (sửa bộ lọc "Chưa đặt tên" — Mục 16), v1.9.0 (repo riêng + ghim profile + box so sánh quét + Basic/Pro + chống mở trùng bền trên Win 11 24H2) — Mục 15.
 > **Cổng MCP cho Claude Desktop** (Claude tìm & mở Chrome theo tên): thư mục `mcp-server/` — Mục 18 + `mcp-server/README.md`.
 > **Repo hiện tại:** `github.com/UP-Media-Agency/up-core-pm` (tên app: **UP Core PM**, v2.0.0 — Mục 23; trước đó `upmedia0108/chrome-manager-upmedia`). Nhánh phát hành vẫn là `main`.
+> **Bản mới nhất: v2.1.0** — app tách thành lõi (`core/`) + mô-đun (`modules/chrome/`), `main.js` chỉ còn khởi tạo — **Mục 24** + `tài-liệu/KIEN-TRUC.md`.
 
 ---
 
@@ -24,6 +25,7 @@
 > Tài liệu này viết bồi đắp theo thời gian nên các mục cũ (1–12) mô tả bản gốc, các mục 13–14 mô tả cập nhật sau. Khi có mâu thuẫn, **Mục 0 + 13 + 14 là bản mới nhất và ĐÚNG**.
 
 **Nguồn chân lý (đọc code, đừng chỉ tin doc):**
+- **Bố cục từ v2.1.0 → `tài-liệu/KIEN-TRUC.md`**: `main.js` (vòng đời, cửa sổ, menu, nâng quyền, cập nhật, khởi tạo lõi) · `core/` (vai trò máy, nhật ký, kho trạng thái, nạp mô-đun, kênh lõi) · `modules/chrome/` (mọi kênh quản lý Chrome; trước đây nằm trong `main.js`) · `src/` (thư viện, giữ nguyên). Các mục cũ nhắc "handler trong `main.js`" nay là các tệp trong `modules/chrome/`.
 - **Danh sách IPC API đầy đủ & mới nhất → đọc `preload.js`** (đây là hợp đồng renderer↔main; Mục 11 chỉ còn là tổng quan nhóm, KHÔNG liệt kê đủ).
 - **Lịch sử tính năng theo bản → `renderer/renderer.js` mảng `CHANGELOG`** và file `CHANGELOG.md`.
 - **Bàn giao/định hướng → `HANDOFF_V2.md`**. Quy trình phát hành → `.claude/skills/ship-upmedia/SKILL.md`.
@@ -895,3 +897,16 @@ Ctrl+F tìm kiếm · Ctrl+N thêm Chrome · Ctrl+O đổi kiểu hiển thị �
   - `name` trong `manifest.json` của cổng MCP, và `APP_DIR_NAMES` trong `mcp-server/server/core.js`.
   - Đường dẫn dữ liệu `UP Media\Chrome Manager` (khóa dự phòng, gói tiện ích) và khóa registry `HKCU\Software\UP Media\Chrome Manager`.
 - GitHub chuyển hướng đường cũ (releases.atom, `latest.yml` ra 200) nên bản 1.11.x vẫn tự cập nhật. KHÔNG được tạo lại kho `upmedia0108/chrome-manager-upmedia`: tạo lại sẽ cắt chuyển hướng và các máy cũ ngừng cập nhật.
+
+## 24. Lõi và mô-đun (v2.1.0, 12/12/2026)
+
+> Phiếu ucp-2a. Chuyển chỗ mã, không viết lại logic; người dùng không thấy khác ngoài số phiên bản. Chi tiết: **`tài-liệu/KIEN-TRUC.md`**.
+
+- `main.js` (dưới 150 dòng) chỉ còn: vòng đời app, cửa sổ, menu, tự nâng quyền (`core/nang-quyen.js`, logic như cũ), tự cập nhật, khởi tạo lõi. Không còn `ipcMain.handle` trực tiếp.
+- `core/`: `vai-tro.js` (`<userData>/vai-tro.json`, mặc định `may-con`), `nhat-ky.js` (`<userData>/nhat-ky/ucp.log`, xoay vòng 1 MB), `kho-trang-thai.js` (API bất đồng bộ `doc/ghi/xoa/danhSach/theoDoi`, mỗi không gian một tệp `<userData>/trang-thai/<khongGian>.json`), `nap-mo-dun.js` (mô-đun lỗi tự tắt riêng, kênh của nó trả lỗi "đang tắt"), `kenh-loi.js` (12 kênh lõi).
+- Kênh lõi: `check-for-updates`, `get-version`, `get-system-info`, `open-external`, `get-settings`, `get-auto-launch`, `set-auto-launch`, `get-auto-elevate`, `set-auto-elevate` + mới `core-trang-thai-mo-dun` (preload `getModuleStatus`), `kho-doc`, `kho-ghi` (preload `stateGet`, `stateSet`; chỉ không gian `chrome-giao-dien`).
+- `modules/chrome/` (76 kênh, chuyển nguyên văn): `ho-so.js` 28, `tien-ich.js` 7, `goi-thu.js` 6, `excel.js` 3, `cookie.js` 6, `mang-xa-hoi.js` 9, `khoa.js` 17; `chung.js` giữ dịch vụ khóa, `lockedBlock`, `currentUserDataPath`, extHost. `activate` khởi tạo dịch vụ khóa (sau `ensureElevated`, như cũ), đăng ký kênh, rồi khởi động extHost nền. Tài nguyên dựng từ gốc app (`GOC_APP`), cửa sổ chính lấy qua `ctx.layCuaSoChinh()`.
+- Giao diện: Social Cache, dung lượng bộ nhớ đệm, số lần mở đọc ghi qua kho (không gian `chrome-giao-dien`, khóa `social-cache`, `cache-sizes`, `open-counts`); lần đầu chép từ localStorage (để nguyên localStorage), kho lỗi thì dùng localStorage. Nạp kho trước `scanProfiles()`.
+- `config.json`, `locks.json` không đổi tên, chỗ, định dạng; không đi qua kho trạng thái. `src/` giữ nguyên.
+- Test: `test/core.test.js` (vai trò, nạp mô-đun, kho, nhật ký), `test/hop-dong-ipc.test.js` (bài chặn: giả lập electron, nạp lõi + mô-đun, mọi kênh preload đăng ký đúng một lần, đủ 85 + 3). Thêm kênh mới phải cập nhật số trong bài này.
+- Cần nghiệm thu trên Windows thật: mở app thấy đủ thẻ Chrome, mở Chrome, khóa bằng mã, gói tiện ích thử nghiệm (khung nổi tiến trình), xuất nhập Excel, Social Cache còn số sau khi tắt mở lại app; thư mục `<userData>/trang-thai/` và `<userData>/nhat-ky/ucp.log` được tạo.

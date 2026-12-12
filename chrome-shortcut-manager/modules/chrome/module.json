@@ -1,0 +1,8 @@
+{
+  "ten": "chrome",
+  "tenHienThi": "Quản lý Chrome",
+  "phienBan": "1.0.0",
+  "chayO": "giao-dien",
+  "vaiTro": ["may-chu", "may-con"],
+  "batMacDinh": true
+}

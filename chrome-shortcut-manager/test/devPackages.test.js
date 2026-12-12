@@ -467,7 +467,8 @@ test('click-icon: có nhãn bước và kết quả clicks giữ popupOpen true/
 });
 
 test('click-icon: IPC/UI truyền tùy chọn, chạy tuần tự dùng ETA 35 giây và chỉ đóng Chrome do app mở khi không giữ', () => {
-  const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  // v2.1.0: mã gói tiện ích thử nghiệm chuyển từ main.js sang modules/chrome/goi-thu.js
+  const mainSource = fs.readFileSync(path.join(__dirname, '..', 'modules', 'chrome', 'goi-thu.js'), 'utf8');
   const preloadSource = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
   const uiSource = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'devPkgUi.js'), 'utf8');
   assert.ok(mainSource.includes("options = extAutomation.normalizeClickOptions(rawOptions)"));
