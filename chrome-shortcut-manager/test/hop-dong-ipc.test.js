@@ -1,5 +1,6 @@
 // Bài chặn hợp đồng IPC (ucp v2.1.0): mọi kênh renderer gọi trong preload.js phải được lõi + mô-đun đăng ký
-// đúng một lần. Giả lập electron, nạp lõi (core/kenh-loi.js) + mô-đun thật trong modules/ với vai trò may-con.
+// đúng một lần. Giả lập electron, nạp lõi (core/kenh-loi.js) + mô-đun thật trong modules/ với vai trò may-chu
+// (máy chủ nạp đủ mô-đun: chrome + han-muc; máy con không có kênh han-muc — xem test/hanMuc.test.js).
 // Chạy: npm test
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -11,6 +12,7 @@ const Module = require('module');
 const GOC = path.join(__dirname, '..');
 const KENH_CU = 85;
 const KENH_LOI_MOI = ['core-trang-thai-mo-dun', 'kho-doc', 'kho-ghi'];
+const KENH_HAN_MUC = ['han-muc-trang-thai', 'han-muc-doc', 'han-muc-mo-bang'];
 
 // ── Kênh renderer dùng, đọc từ preload.js ──
 function kenhTrongPreload() {
@@ -65,7 +67,7 @@ function datModuleGia(tep, exportsGia) {
   require.cache[tep] = m;
 }
 
-test('hợp đồng IPC: mọi kênh trong preload.js được lõi + mô-đun Chrome đăng ký đúng một lần', async () => {
+test('hợp đồng IPC: mọi kênh trong preload.js được lõi + mô-đun (máy chủ) đăng ký đúng một lần', async () => {
   const thuMucDuLieu = fs.mkdtempSync(path.join(os.tmpdir(), 'ucp-ipc-'));
   const electronGia = taoElectronGia(thuMucDuLieu);
 
@@ -95,7 +97,7 @@ test('hợp đồng IPC: mọi kênh trong preload.js được lõi + mô-đun C
     KENH_LOI = kenhLoi.KENH_LOI;
     const kho = taoKho({ thuMuc: thuMucDuLieu });
     boNap = taoBoNapMoDun({
-      ipcMain: electronGia.ipcMain, thuMucMoDun: path.join(GOC, 'modules'), vaiTro: 'may-con',
+      ipcMain: electronGia.ipcMain, thuMucMoDun: path.join(GOC, 'modules'), vaiTro: 'may-chu',
       kho, app: electronGia.app, layCuaSoChinh: () => null, thuMucDuLieu, chayO: 'giao-dien',
     });
     kenhLoi.dangKyKenhLoi({
@@ -113,6 +115,9 @@ test('hợp đồng IPC: mọi kênh trong preload.js được lõi + mô-đun C
   const chrome = boNap.trangThaiMoDun().find(m => m.ten === 'chrome');
   assert.ok(chrome, 'không thấy mô-đun chrome');
   assert.strictEqual(chrome.trangThai, 'chay', `mô-đun chrome lỗi: ${chrome.loi}`);
+  const hanMuc = boNap.trangThaiMoDun().find(m => m.ten === 'han-muc');
+  assert.ok(hanMuc, 'không thấy mô-đun han-muc');
+  assert.strictEqual(hanMuc.trangThai, 'chay', `mô-đun han-muc lỗi: ${hanMuc.loi}`);
 
   const daDangKy = [...electronGia.ipcMain.kenh.keys()];
   const { invoke, send } = kenhTrongPreload();
@@ -125,8 +130,10 @@ test('hợp đồng IPC: mọi kênh trong preload.js được lõi + mô-đun C
   const thua = daDangKy.filter(k => !invoke.includes(k));
   assert.deepStrictEqual(thua, [], 'kênh đăng ký mà preload không gọi');
 
-  // Đủ 85 kênh cũ + 3 kênh lõi mới; 12 kênh lõi, 76 kênh mô-đun Chrome
-  assert.strictEqual(daDangKy.length, KENH_CU + KENH_LOI_MOI.length);
+  // Đủ 85 kênh cũ + 3 kênh lõi mới + 3 kênh mô-đun han-muc = 91; 12 kênh lõi, 76 kênh mô-đun Chrome, 3 kênh han-muc
+  assert.strictEqual(daDangKy.length, KENH_CU + KENH_LOI_MOI.length + KENH_HAN_MUC.length);
+  assert.strictEqual(daDangKy.length, 91);
+  assert.deepStrictEqual(boNap.kenhCua('han-muc').sort(), [...KENH_HAN_MUC].sort());
   for (const k of KENH_LOI_MOI) assert.ok(invoke.includes(k), `preload thiếu ${k}`);
   assert.strictEqual(KENH_LOI.length, 12);
   assert.strictEqual(boNap.kenhCua('chrome').length, KENH_CU - (KENH_LOI.length - KENH_LOI_MOI.length));

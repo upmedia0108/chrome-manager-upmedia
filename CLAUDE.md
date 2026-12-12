@@ -16,7 +16,7 @@
 > Cập nhật lần cuối: **v1.11.0** (khóa mở Chrome bằng mã + cảnh báo khi mở + phát hiện sửa file — **Mục 20**). Trước đó **v1.10.6** (sửa nhận diện Chrome đang mở theo từng profile + nhảy đúng cửa sổ — Mục 19). Trước đó **v1.10.0** (định vị Chrome đang mở + đồng bộ tên lên Chrome — Mục 17). Trước đó v1.9.4 (sửa bộ lọc "Chưa đặt tên" — Mục 16), v1.9.0 (repo riêng + ghim profile + box so sánh quét + Basic/Pro + chống mở trùng bền trên Win 11 24H2) — Mục 15.
 > **Cổng MCP cho Claude Desktop** (Claude tìm & mở Chrome theo tên): thư mục `mcp-server/` — Mục 18 + `mcp-server/README.md`.
 > **Repo hiện tại:** `github.com/UP-Media-Agency/up-core-pm` (tên app: **UP Core PM**, v2.0.0 — Mục 23; trước đó `upmedia0108/chrome-manager-upmedia`). Nhánh phát hành vẫn là `main`.
-> **Bản mới nhất: v2.1.0** — app tách thành lõi (`core/`) + mô-đun (`modules/chrome/`), `main.js` chỉ còn khởi tạo — **Mục 24** + `tài-liệu/KIEN-TRUC.md`.
+> **Bản mới nhất: v2.2.0** — mô-đun Hạn mức hsa (`modules/han-muc/`, chỉ máy chủ) — **Mục 25**. Trước đó v2.1.0: app tách thành lõi (`core/`) + mô-đun (`modules/chrome/`), `main.js` chỉ còn khởi tạo — **Mục 24** + `tài-liệu/KIEN-TRUC.md`.
 
 ---
 
@@ -910,3 +910,16 @@ Ctrl+F tìm kiếm · Ctrl+N thêm Chrome · Ctrl+O đổi kiểu hiển thị �
 - `config.json`, `locks.json` không đổi tên, chỗ, định dạng; không đi qua kho trạng thái. `src/` giữ nguyên.
 - Test: `test/core.test.js` (vai trò, nạp mô-đun, kho, nhật ký), `test/hop-dong-ipc.test.js` (bài chặn: giả lập electron, nạp lõi + mô-đun, mọi kênh preload đăng ký đúng một lần, đủ 85 + 3). Thêm kênh mới phải cập nhật số trong bài này.
 - Cần nghiệm thu trên Windows thật: mở app thấy đủ thẻ Chrome, mở Chrome, khóa bằng mã, gói tiện ích thử nghiệm (khung nổi tiến trình), xuất nhập Excel, Social Cache còn số sau khi tắt mở lại app; thư mục `<userData>/trang-thai/` và `<userData>/nhat-ky/ucp.log` được tạo.
+
+## 25. Mô-đun Hạn mức hsa (v2.2.0, 12/12/2026)
+
+> Phiếu ucp-3. Máy chủ xem bảng hạn mức hsa ngay trong app và mở bảng hsa ở rìa màn hình khi đang tắt. Không chép logic hsa: `~/.claude/cong-cu` giữ nguyên, app chỉ gọi `bang_han_muc.py`.
+
+- `modules/han-muc/`: `module.json` (`vaiTro: ["may-chu"]`, `chayO: "giao-dien"`, `batMacDinh: true`), `index.js` (`activate` chỉ đăng ký 3 kênh, không chạy tiến trình, không ném lỗi khi máy không có hsa; `electron` và `core/nang-quyen` chỉ nạp khi kênh được gọi), `hsa.js` (hàm thuần + dịch vụ `taoDichVuHsa`, mọi phụ thuộc nhận qua tham số để test).
+- Đường dẫn: script `%USERPROFILE%\.claude\cong-cu\bang_han_muc.py`; lối tắt `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Bảng hạn mức Codex (UP).lnk`; hsa giữ một bản bằng cổng `127.0.0.1:47613`.
+- Kênh (preload): `hanMucTrangThai` → `han-muc-trang-thai` → `{ coScript, coPython, bangDangChay, coLoiTat }` (cổng 47613: thử kết nối TCP 500 ms, không gửi dữ liệu). `hanMucDoc` → `han-muc-doc`: chạy `python.exe <script> --in` (cwd thư mục script, ẩn cửa sổ, `PYTHONIOENCODING=utf-8`, hết hạn 60 giây thì `taskkill /PID <pid> /T /F`), trả `{ ok, dong, luc }` hoặc `{ ok:false, loi }`; gọi chồng trả cùng Promise; nhật ký chỉ ghi số dòng, thời gian, mã thoát (không ghi stdout). `hanMucMoBang` → `han-muc-mo-bang`: đang chạy → `{ ok, daChay:true }`; có lối tắt → `explorer.exe "<.lnk>"` (chạy theo quyền Explorer, không mang quyền Administrator); không lối tắt + app thường → `pythonw.exe <script>` tách rời; không lối tắt + app Administrator (`isElevated` của `core/nang-quyen.js`) → từ chối "Không mở bảng hsa dưới quyền Administrator: thiếu lối tắt khởi động". Sau khi mở chờ tối đa 5 giây xem cổng nghe chưa → `{ ok, moi:true, dangChay }`.
+- Tìm Python (`python.exe` + `pythonw.exe` cùng thư mục): thư mục đích lối tắt Startup (`shell.readShortcutLink`) → `%LOCALAPPDATA%\Programs\Python\Python3*\` (bản mới trước) → `where python` (bỏ bản giả `WindowsApps`).
+- Giao diện `renderer/hanMucUi.js` (nạp sau `devPkgUi.js`): nút biểu đồ trong `.header-tools` (`#hanmuc-btn-wrap`) chỉ hiện khi `getModuleStatus()` có `han-muc` đang `chay`; modal `#modal-hanmuc`: dòng trạng thái, "Làm mới", "Mở bảng hsa" (ẩn khi bảng đang chạy), khối chữ đơn cách đưa vào bằng `textContent` (dòng bắt đầu `* ` tô đậm = tài khoản đang dùng), giờ đọc lần cuối. Mở modal tự đọc một lần, không chạy định kỳ; Esc/Ctrl+D đóng như modal khác.
+- Test: `test/hanMuc.test.js` (hàm thuần, dịch vụ với tiến trình/cổng giả, bộ nạp thật: không nạp ở `may-con`, nạp ở `may-chu`; giao diện không dùng `innerHTML`). `test/hop-dong-ipc.test.js` nay nạp ở vai trò `may-chu`: 91 kênh (12 lõi + 76 chrome + 3 han-muc).
+- Bật máy chủ: tạo `%APPDATA%\chrome-manager-upmedia\vai-tro.json` = `{ "vaiTro": "may-chu" }` rồi mở lại app. Máy không có tệp này là máy con, không thấy nút.
+- Cần nghiệm thu trên Windows thật: máy chủ thấy nút, "Làm mới" ra đủ dòng như `python bang_han_muc.py --in`; tắt hsa rồi bấm "Mở bảng hsa" thấy bảng lên và tiến trình `pythonw` không ở mức Administrator; máy con không thấy nút.
