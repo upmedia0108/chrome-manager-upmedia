@@ -29,7 +29,7 @@ test('khai báo đủ 4 lệnh + hướng dẫn cho Claude', async () => {
   const { tools } = await client.listTools();
   assert.deepStrictEqual(tools.map(t => t.name).sort(), ['mo_chrome', 'mo_link', 'mo_nhom', 'tim_chrome']);
   assert.strictEqual(tools.find(t => t.name === 'tim_chrome').annotations.readOnlyHint, true);
-  assert.match(client.getInstructions(), /Chrome Manager by UP Media/);
+  assert.match(client.getInstructions(), /UP Core PM/);
 });
 
 test('tim_chrome: không bao giờ trả ghi chú chứa mật khẩu / cookie', async () => {

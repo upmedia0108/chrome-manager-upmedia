@@ -1,6 +1,9 @@
-# Changelog — Chrome Manager by UP Media
+# Changelog — UP Core PM
 
 Tất cả thay đổi theo từng phiên bản.
+
+## v2.0.0
+- Đổi tên thành UP Core PM. Kho cập nhật mới: UP-Media-Agency/up-core-pm. Dữ liệu, hồ sơ Chrome, nhóm, khóa giữ nguyên.
 
 ## v1.11.16
 - **Bấm biểu tượng tiện ích cho nhóm Chrome đã lọc** (phiếu 4e).

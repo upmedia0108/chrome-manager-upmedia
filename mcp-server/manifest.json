@@ -1,17 +1,17 @@
 {
   "manifest_version": "0.2",
   "name": "chrome-manager-upmedia",
-  "display_name": "Chrome Manager by UP Media",
+  "display_name": "UP Core PM",
   "version": "1.3.0",
-  "description": "Cho Claude tìm và mở đúng Chrome profile theo tên đã đặt trong Chrome Manager by UP Media.",
-  "long_description": "Cổng kết nối giữa Claude và phần mềm Chrome Manager by UP Media trên máy Windows. Claude có thể tìm Chrome theo tên, nhóm, ghi chú, email; mở Chrome theo tên (gõ không dấu cũng được); mở một trang web trong đúng Chrome; mở cả một nhóm. Chỉ tìm và mở — không xóa, không sửa, không đọc cookie hay mật khẩu. Không cần mở Chrome Manager, cổng đọc chung tên và nhóm đã đặt trong app. Tôn trọng khóa bằng mã của app (từ v1.11): Chrome đang khóa thì Claude không mở được và không nhận mã; Chrome có cảnh báo thì Claude đọc cảnh báo cho người dùng trước khi mở.",
+  "description": "Cho Claude tìm và mở đúng Chrome profile theo tên đã đặt trong UP Core PM.",
+  "long_description": "Cổng kết nối giữa Claude và phần mềm UP Core PM trên máy Windows. Claude có thể tìm Chrome theo tên, nhóm, ghi chú, email; mở Chrome theo tên (gõ không dấu cũng được); mở một trang web trong đúng Chrome; mở cả một nhóm. Chỉ tìm và mở — không xóa, không sửa, không đọc cookie hay mật khẩu. Không cần mở UP Core PM, cổng đọc chung tên và nhóm đã đặt trong app. Tôn trọng khóa bằng mã của app (từ v1.11): Chrome đang khóa thì Claude không mở được và không nhận mã; Chrome có cảnh báo thì Claude đọc cảnh báo cho người dùng trước khi mở.",
   "author": {
     "name": "UP Media",
     "url": "https://upmedia.vn"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/upmedia0108/chrome-manager-upmedia"
+    "url": "https://github.com/UP-Media-Agency/up-core-pm"
   },
   "homepage": "https://upmedia.vn",
   "icon": "icon.png",

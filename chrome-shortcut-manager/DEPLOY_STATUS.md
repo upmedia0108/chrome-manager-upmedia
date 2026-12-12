@@ -1,4 +1,4 @@
-# TRẠNG THÁI TRIỂN KHAI — Chrome Manager by UP Media
+# TRẠNG THÁI TRIỂN KHAI — UP Core PM (tên cũ Chrome Manager by UP Media)
 
 > Ghi lại bản nào ĐÃ CÀI & NGHIỆM THU trên máy thật. Cập nhật file này **mỗi lần cài bản mới** để phân biệt "đã build trên CI" (repo/Release) với "đã dùng thật" (máy owner).
 > Bản mới nhất trên repo/Release **không đồng nghĩa** đã được nghiệm thu.

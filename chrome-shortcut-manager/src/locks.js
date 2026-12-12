@@ -364,7 +364,7 @@ function fiineMessage({ kind, name, pin, chromeNames }) {
     kind === 'group' ? `🔒 Mã mở nhóm Chrome "${name}": ${pin}` : `🔒 Mã mở Chrome "${name}": ${pin}`,
   ];
   if (kind === 'group' && chromeNames && chromeNames.length) lines.push(`Gồm ${chromeNames.length} Chrome: ${chromeNames.join(', ')}`);
-  lines.push('Cách dùng: mở Chrome Manager by UP Media → bấm mở Chrome → nhập mã khi được hỏi. Chrome giữ mở khóa tới khi tắt Chrome đó.');
+  lines.push('Cách dùng: mở UP Core PM → bấm mở Chrome → nhập mã khi được hỏi. Chrome giữ mở khóa tới khi tắt Chrome đó.');
   if (kind === 'group') lines.push('Mã nhóm cũng dùng để thêm Chrome chưa khóa vào nhóm hoặc gỡ Chrome ra khỏi nhóm.');
   lines.push('Không chia sẻ mã này cho người khác.');
   return lines.join('\n');

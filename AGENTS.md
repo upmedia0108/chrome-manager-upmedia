@@ -1,4 +1,4 @@
-# AGENTS.md — Chrome Manager by UP Media
+# AGENTS.md — UP Core PM (up-core-pm, ucp)
 
 Phân vai: luật chung UP v4.0 (file luật chung cấp máy: `~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md`, `~/.codex/AGENTS.md`). Không thấy luật chung UP trong ngữ cảnh thì đọc `tài-liệu/LUAT-CHUNG.md` trước khi làm (bản chép lúc khởi tạo, ghi số bản ở dòng đầu; cài lại luật chung không tự cập nhật bản này).
 Tóm tắt: Claude (Opus) lập kế hoạch, viết phiếu, gọi Codex, kiểm, làm Git và gộp PR; Codex là người code duy nhất, chỉ sửa file và chạy lệnh kiểm khi Claude gọi, không chạy lệnh Git; Gemini chỉ nghiên cứu, không sửa file dự án. Sửa chưa đạt tối đa 2 vòng rồi Claude báo Sếp.
@@ -8,10 +8,10 @@ Loại dự án: app máy tính (Electron, Windows 10/11 x64) kèm cổng MCP ch
 Khởi tạo: 11/12/2026 (chuyển sang Antigravity), lên mẫu v4.0 ngày 12/12/2026 · Người code: Codex
 
 ## 1. Mục tiêu
-Phần mềm Windows quản lý nhiều hồ sơ Chrome cho nhân sự UP (tạo lối tắt, phân nhóm, mở đúng hồ sơ, kiểm đăng nhập mạng xã hội, quản lý tiện ích), kèm cổng MCP để Claude tìm và mở Chrome theo tên (theo `README.md`).
+UP Core PM (tên cũ Chrome Manager by UP Media): phần mềm Windows quản lý nhiều hồ sơ Chrome cho nhân sự UP (tạo lối tắt, phân nhóm, mở đúng hồ sơ, kiểm đăng nhập mạng xã hội, quản lý tiện ích), kèm cổng MCP để Claude tìm và mở Chrome theo tên (theo `README.md`).
 
 ## 2. Phiếu và Git
-- Phiếu: Issue của kho riêng tư `upmedia0108/chrome-manager-phieu` (kho mã này Public, nên phiếu không để ở đây); nhật ký là lịch sử Issue, PR. Lệnh: `gh issue view <số> -R upmedia0108/chrome-manager-phieu`.
+- Phiếu: Issue của kho riêng tư `UP-Media-Agency/up-core-pm-phieu` (kho mã này Public, nên phiếu không để ở đây); nhật ký là lịch sử Issue, PR. Lệnh: `gh issue view <số> -R UP-Media-Agency/up-core-pm-phieu`.
 - Không ghi vào kho mã, PR, lời commit: mã khóa, tên máy, tên nhân sự, email, thông tin nội bộ. Kho này ai cũng đọc được.
 - Nhánh `phieu/<số>-<tên-ngắn>` Claude tạo từ `main` vừa kéo; Claude commit, đẩy, mở PR có số phiếu ở tiêu đề, gộp theo mục 5. Không ai đẩy thẳng `main`; hook `pre-push` trên máy chặn.
 - Bản clone trong `D:\Vibe-coding`: `chrome-manager-upmedia-codex` (Codex sửa file), `chrome-manager-upmedia-kiem` (Claude kiểm), `chrome-manager-upmedia` (bản của Claude).

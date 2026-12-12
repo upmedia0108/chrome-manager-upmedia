@@ -14,6 +14,9 @@ let lastScan = { machineCount: 0, missing: [] }; // kết quả so sánh "Chrome
 
 // ── Changelog — lịch sử phiên bản (mới nhất lên đầu) ──────
 const CHANGELOG = [
+  { v: '2.0.0', items: [
+    'Đổi tên thành UP Core PM. Kho cập nhật mới: UP-Media-Agency/up-core-pm. Dữ liệu, hồ sơ Chrome, nhóm, khóa giữ nguyên.',
+  ] },
   { v: '1.11.16', items: [
     'Gói tiện ích thử nghiệm có thêm nút bấm đúng biểu tượng tiện ích cho các Chrome đã lọc và đã cài gói; chạy lần lượt từng Chrome để popup không tự đóng do chuyển cửa sổ',
     'Có thể chọn 1–10 lần bấm, khoảng cách 3–120 giây và giữ Chrome mở sau khi xong. Mặc định bấm 2 lần cách nhau 10 giây, dự kiến 35 giây mỗi Chrome',
