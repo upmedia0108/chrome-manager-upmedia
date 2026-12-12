@@ -1,5 +1,5 @@
 // ── UP Core PM — tiến trình chính (ucp v2.1.0): lõi + mô-đun ──
-// main.js chỉ còn: vòng đời app, cửa sổ, menu, tự nâng quyền, tự cập nhật, khởi tạo lõi
+// main.js chỉ còn: vòng đời app, cửa sổ, menu, tự nâng quyền, tự cập nhật (core/cap-nhat.js), khởi tạo lõi
 // (vai trò máy, nhật ký, kho trạng thái, nạp mô-đun) và các kênh IPC của lõi (core/kenh-loi.js).
 // Mọi chức năng quản lý Chrome nằm ở modules/chrome/ (xem tài-liệu/KIEN-TRUC.md).
 const { app, BrowserWindow, ipcMain, shell, dialog, Menu } = require('electron');
@@ -13,8 +13,12 @@ const { taoNhatKy } = require('./core/nhat-ky');
 const { taoKho } = require('./core/kho-trang-thai');
 const { taoBoNapMoDun } = require('./core/nap-mo-dun');
 const { dangKyKenhLoi } = require('./core/kenh-loi');
+const { taoCapNhat } = require('./core/cap-nhat');
 
 let mainWindow;
+let loi = null;   // { nhatKy, kho } sau khi khởi tạo lõi
+// Tự cập nhật + kiểm chữ ký Ed25519 bản cài (core/cap-nhat.js)
+const capNhat = taoCapNhat({ app, autoUpdater, dialog, layCuaSoChinh: () => mainWindow });
 
 // Menu tối giản: chỉ giữ nhóm "Chỉnh sửa" để phím Sao chép/Dán vẫn hoạt động,
 // đồng thời BỎ các phím tắt mặc định (Ctrl+R nạp lại, Ctrl+Q thoát) để nhường cho phím tắt trong app.
@@ -81,10 +85,11 @@ async function khoiTaoLoi() {
   });
   dangKyKenhLoi({
     handle: boNap.handleLoi, app, shell, configStore, autoUpdater,
-    layTrangThaiCapNhat: () => _updateState,
+    layTrangThaiCapNhat: capNhat.layTrangThai,
     trangThaiMoDun: () => boNap.trangThaiMoDun(),
     kho,
   });
+  loi = { nhatKy, kho };
   nhatKy.ghi('info', 'loi', `Khởi động UP Core PM ${app.getVersion()}, vai trò máy: ${vaiTro}`);
   await boNap.nap();
 }
@@ -98,37 +103,7 @@ app.whenReady().then(async () => {
   try { await khoiTaoLoi(); } catch (e) { console.error('[loi] lỗi khởi tạo lõi', e); }
   setupAppMenu();
   createWindow();
-  setupAutoUpdate();
+  capNhat.batDau(loi || {});   // tự cập nhật + kiểm chữ ký bản cài (chỉ khi app đã đóng gói)
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 
-// ── Tự động cập nhật (electron-updater + GitHub Releases, repo Public) ──
-// App tự kiểm tra bản mới trên GitHub, tải nền, rồi hỏi người dùng khởi động lại để cập nhật.
-let _updateState = { status: 'idle', version: null, error: null };
-function setupAutoUpdate() {
-  if (!app.isPackaged) return;   // dev: bỏ qua
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-
-  autoUpdater.on('update-available', info => { _updateState = { status: 'downloading', version: info?.version || null, error: null }; });
-  autoUpdater.on('update-not-available', () => { _updateState = { status: 'none', version: null, error: null }; });
-  autoUpdater.on('error', err => { _updateState = { status: 'error', version: null, error: (err && err.message) || String(err) }; });
-  autoUpdater.on('update-downloaded', async info => {
-    _updateState = { status: 'downloaded', version: info?.version || null, error: null };
-    try {
-      const { response } = await dialog.showMessageBox(mainWindow, {
-        type: 'info',
-        title: 'Đã có bản cập nhật mới',
-        message: `Phiên bản mới ${info?.version || ''} đã tải xong.`,
-        detail: 'Khởi động lại phần mềm để cập nhật ngay? (Các thao tác đang làm nên lưu trước.)',
-        buttons: ['Để sau', 'Khởi động lại & cập nhật'],
-        defaultId: 1,
-        cancelId: 0,
-      });
-      if (response === 1) { setImmediate(() => autoUpdater.quitAndInstall()); }
-    } catch { /* ignore */ }
-  });
-
-  // Kiểm tra khi khởi động (chờ cửa sổ sẵn sàng một chút)
-  setTimeout(() => { autoUpdater.checkForUpdates().catch(() => {}); }, 4000);
-}

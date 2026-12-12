@@ -2,6 +2,10 @@
 
 Tất cả thay đổi theo từng phiên bản.
 
+## v2.4.0
+- Bản cài cập nhật được ký số (Ed25519). App kiểm chữ ký mỗi lần tải bản mới và ghi kết quả vào nhật ký; giai đoạn này chưa chặn cài. Cách dùng không đổi.
+  - Kỹ thuật (phiếu ucp-2b, giai đoạn 1): CI build ra Release nháp, `scripts/ky-ban-phat-hanh.js` ký thông điệp `ucp-ban-cai-v1\n<version>\n<tên tệp Setup>\n<sha512>` bằng khóa riêng ở Secret `UCP_KHOA_KY_ED25519`, tự kiểm lại bằng khóa công khai nhúng trong app, nối khối `ucpChuKy` vào cuối `latest.yml`, rồi tải `latest.yml` đã ký lên và công khai Release. `build.publish` có `publisherName: ["UP Media"]` để electron-updater gọi hàm kiểm của app (`core/cap-nhat.js` gán `autoUpdater.verifyUpdateCodeSignature`; không phải chứng thư Windows, build không ký Authenticode). Kết quả kiểm (`dung`, `thieu-chu-ky`, `khoa-la`, `sai-chu-ky`, `loi`) ghi vào `nhat-ky/ucp.log` và kho trạng thái `cap-nhat/lan-kiem-cuoi`; hàm luôn cho cài (`CHAN_KHI_SAI_CHU_KY = false`). Tự cập nhật tách khỏi `main.js` sang `core/cap-nhat.js`. Lõi chữ ký: `core/chu-ky-cap-nhat.js` (chỉ `crypto`, `fs`). Tạo khóa: `scripts/tao-khoa-ky.js --ra <tệp ngoài kho>`. Không thêm kênh IPC.
+
 ## v2.3.0
 - Nút "Thông số máy" ở thanh trên (mọi máy): đọc cấu hình máy (Windows, CPU, RAM, ổ cứng, phân vùng, card màn hình, pin), chấm mức Tốt / Trung bình / Yếu kèm lý do; "Sao chép báo cáo" để gửi Sếp qua Fiine, "Lưu file ra Desktop".
   - Kỹ thuật (phiếu ucp-8): mô-đun mới `modules/thong-so-may/` (`vaiTro: ["may-chu", "may-con"]`), 3 kênh `thong-so-may-doc`, `thong-so-may-sao-chep`, `thong-so-may-luu`. Một script PowerShell (`-EncodedCommand`, không cần quyền Administrator) in một dòng JSON, mỗi phần lỗi riêng thành null; quá 40 giây thì `taskkill /T /F`; chặn chạy chồng. Không thu tên người dùng Windows, số sê-ri, MAC, IP, phần mềm, lịch sử. Độ chai pin dự phòng bằng `powercfg /batteryreport` ra tệp tạm (xóa ngay). Nhật ký chỉ ghi thời gian, kết quả, mã thoát. Sao chép, lưu dùng báo cáo lần đọc gần nhất (giao diện không gửi chữ xuống). Giao diện `renderer/thongSoMayUi.js` chỉ dùng `textContent`.

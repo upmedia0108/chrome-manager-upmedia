@@ -14,7 +14,9 @@ chrome-shortcut-manager/
 │   ├── kho-trang-thai.js Kho trạng thái dùng chung (API bất đồng bộ)
 │   ├── nap-mo-dun.js     Quét modules/*/module.json, nạp, cô lập mô-đun lỗi
 │   ├── kenh-loi.js       Kênh IPC của lõi (12 kênh)
-│   └── nang-quyen.js     Tự chạy dưới quyền Administrator (ensureElevated)
+│   ├── nang-quyen.js     Tự chạy dưới quyền Administrator (ensureElevated)
+│   ├── cap-nhat.js       Tự cập nhật (electron-updater) + gán verifyUpdateCodeSignature kiểm chữ ký bản cài (từ v2.4.0)
+│   └── chu-ky-cap-nhat.js Chữ ký Ed25519 bản cài: thông điệp, mã khóa, ký, kiểm, sha512 tệp; khóa công khai nhúng (chỉ crypto, fs)
 ├── modules/              MÔ-ĐUN
 │   └── chrome/           Quản lý Chrome (76 kênh): toàn bộ chức năng có từ bản 2.0
 │       ├── module.json, index.js (activate)
@@ -26,6 +28,7 @@ chrome-shortcut-manager/
 │   └── thong-so-may/     Thông số máy (3 kênh, mọi máy, từ v2.3.0): đọc cấu hình bằng PowerShell, chấm Tốt / Trung bình / Yếu
 │       ├── module.json, index.js (activate; clipboard, Desktop chỉ nạp Electron khi kênh được gọi)
 │       └── thongSo.js    Script PowerShell + hàm thuần (chuẩn hóa, chấm, báo cáo) + dịch vụ chạy tiến trình
+├── scripts/              Chạy ngoài app: ky-ban-phat-hanh.js (CI ký latest.yml), tao-khoa-ky.js (tạo cặp khóa, chạy tay)
 ├── src/                  Thư viện logic (giữ nguyên chỗ, tên; 4 tệp chép sang mcp-server/server/shared/)
 └── renderer/             Giao diện (không đổi vì việc tách lõi)
 ```
@@ -42,7 +45,8 @@ app sẵn sàng
             → dịch vụ khóa (initLockService) → đăng ký 76 kênh → extHost khởi động nền
          modules/han-muc activate(ctx) (chỉ vai trò may-chu) → đăng ký 3 kênh (không chạy tiến trình nào)
          modules/thong-so-may activate(ctx) (cả hai vai trò) → đăng ký 3 kênh (không chạy tiến trình nào)
-  → menu → cửa sổ chính → tự cập nhật
+  → menu → cửa sổ chính → tự cập nhật (core/cap-nhat.js: chỉ khi app đã đóng gói; kiểm chữ ký bản cài,
+    ghi nhật ký [cap-nhat] và kho trạng thái không gian cap-nhat, khóa lan-kiem-cuoi)
 ```
 
 Mọi kênh IPC có sẵn trước khi cửa sổ tải giao diện.
