@@ -6,7 +6,7 @@
     'bo-qua-khoa': 'Bỏ qua vì khóa', 'can-lam-tay': 'Cần làm tay', loi: 'Lỗi', 'da-dung': 'Đã dừng',
   };
   const STATUS_LABEL = { 'da-cai': 'Đã cài', 'can-lam-tay': 'Cần làm tay', loi: 'Lỗi' };
-  const ACTION_LABEL = { install: 'Cài', reload: 'Tải lại', remove: 'Gỡ', 'remove-dups': 'Gỡ bản cũ trùng tên' };
+  const ACTION_LABEL = { install: 'Cài', reload: 'Tải lại', remove: 'Gỡ', 'remove-dups': 'Gỡ bản cũ trùng tên', 'click-icon': 'Bấm biểu tượng' };
 
   let packages = [];
   let baseDir = '';
@@ -24,6 +24,10 @@
   const pkgOf = slug => packages.find(p => p.slug === slug) || null;
   const dupDirs = pkg => Object.entries((pkg && pkg.profiles) || {}).filter(([, v]) => v && Array.isArray(v.dupIds) && v.dupIds.length).map(([d]) => d);
   const installedDirs = pkg => Object.entries((pkg && pkg.profiles) || {}).filter(([, v]) => v && v.status === 'da-cai').map(([d]) => d);
+  const installedFilteredDirs = pkg => {
+    const filtered = new Set(filteredDirs());
+    return installedDirs(pkg).filter(dir => filtered.has(dir));
+  };
   const formatDuration = ms => {
     const value = Math.max(0, Number(ms) || 0);
     if (value < 10000) return 'dưới 10 giây';
@@ -105,6 +109,7 @@
     box.classList.remove('hidden');
     const nFiltered = filteredDirs().length;
     const nInstalled = installedDirs(pkg).length;
+    const clickDirs = installedFilteredDirs(pkg);
     const nDup = dupDirs(pkg).length;
     box.innerHTML = `
       <div class="dp-detail-head">
@@ -122,6 +127,7 @@
         <button class="btn btn-secondary btn-sm" id="dp-run-reload" ${nInstalled ? '' : 'disabled'}>Tải lại bản mới cho ${nInstalled} Chrome đã cài</button>
         <button class="btn btn-danger btn-sm" id="dp-run-remove" ${nFiltered ? '' : 'disabled'}>Gỡ khỏi ${nFiltered} Chrome đang lọc</button>
       </div>
+      <div class="dp-runbar"><button class="btn btn-secondary btn-sm" id="dp-run-click-icon" ${clickDirs.length ? '' : 'disabled'}>Bấm biểu tượng cho ${clickDirs.length} Chrome đã cài</button></div>
       ${nDup ? `<div class="dp-runbar"><button class="btn btn-outline btn-sm" id="dp-run-dups">Gỡ bản cũ trùng tên (${nDup} Chrome)</button></div>` : ''}
       ${rowsHtml(pkg)}
       ${manualHtml(pkg)}`;
@@ -132,6 +138,7 @@
     on('dp-run-install', () => askRun('install', filteredDirs()));
     on('dp-run-reload', () => askRun('reload', installedDirs(pkg)));
     on('dp-run-remove', () => askRun('remove', filteredDirs()));
+    on('dp-run-click-icon', () => askRun('click-icon', clickDirs));
     on('dp-run-dups', () => askRun('remove-dups', dupDirs(pkg)));
     on('dp-copy-path', () => {
       const done = () => showToast('Đã chép đường dẫn thư mục gói', 'success');
@@ -180,18 +187,25 @@
   function askRun(action, dirs) {
     const pkg = pkgOf(selected);
     if (!pkg || !dirs.length) return;
-    pendingRun = { slug: pkg.slug, action, dirs };
-    const verb = { 'remove-dups': `Gỡ bản cũ trùng tên của gói "${pkg.name}" khỏi`, install: `Cài gói "${pkg.name}" v${pkg.version} cho`, reload: `Tải lại bản mới của gói "${pkg.name}" (v${pkg.version}) cho`, remove: `Gỡ gói "${pkg.name}" khỏi` }[action];
+    pendingRun = { slug: pkg.slug, action, dirs, options: action === 'click-icon' ? { clicks: 2, intervalMs: 10000, keepOpen: false } : {} };
+    const verb = { 'remove-dups': `Gỡ bản cũ trùng tên của gói "${pkg.name}" khỏi`, install: `Cài gói "${pkg.name}" v${pkg.version} cho`, reload: `Tải lại bản mới của gói "${pkg.name}" (v${pkg.version}) cho`, remove: `Gỡ gói "${pkg.name}" khỏi`, 'click-icon': `Bấm biểu tượng gói "${pkg.name}" trên` }[action];
     const box = $('dp-confirm');
     box.innerHTML = `
       <div class="dp-box-title">Xác nhận</div>
       <p><b>${verb} ${dirs.length} Chrome.</b></p>
+      ${action === 'click-icon' ? `<div class="dp-perms">
+        <label>Số lần bấm <input id="dp-click-count" type="number" min="1" max="10" value="2"></label>
+        <label>Khoảng cách (giây) <input id="dp-click-interval" type="number" min="3" max="120" value="10"></label>
+        <label><input id="dp-click-keep-open" type="checkbox"> Giữ Chrome mở sau khi xong</label>
+        <p>Chạy lần lượt từng Chrome: popup tiện ích tự đóng khi chuyển sang Chrome khác.</p>
+        <p id="dp-click-estimate">Thời gian dự kiến: ${eh(formatDuration(dirs.length * 35000))}.</p>
+      </div>` : ''}
       ${action === 'remove' || action === 'remove-dups' ? '' : `<div class="dp-perms">${permsHtml(pkg)}</div>`}
       ${action === 'remove-dups' ? '<p>Chỉ gỡ tiện ích GIẢI NÉN có cùng tên với gói, nằm ở thư mục khác thư mục gói của app. Bản của gói và mọi tiện ích khác giữ nguyên.</p>' : ''}
       <ul class="dp-warn-list">
         <li>Trong lúc chạy, không dùng chuột và bàn phím.</li>
         <li>Chạy lần lượt từng Chrome; Chrome đang khóa sẽ bị bỏ qua.</li>
-        <li>Chrome chưa mở sẽ được mở rồi đóng lại sau khi xong; Chrome đang mở sẵn giữ nguyên.</li>
+        <li>${action === 'click-icon' ? 'Chrome chưa mở sẽ được mở rồi đóng lại sau khi xong, trừ khi chọn giữ mở; Chrome đang mở sẵn giữ nguyên.' : 'Chrome chưa mở sẽ được mở rồi đóng lại sau khi xong; Chrome đang mở sẵn giữ nguyên.'}</li>
         <li>Các tab có chữ Claude.ai trong Chrome đó sẽ bị đóng.</li>
         <li>Chế độ nhà phát triển của Chrome đó sẽ được bật.</li>
       </ul>
@@ -202,6 +216,15 @@
     box.classList.remove('hidden');
     try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch { /* bỏ qua */ }
     $('dp-confirm-no').addEventListener('click', () => { pendingRun = null; box.classList.add('hidden'); });
+    if (action === 'click-icon') {
+      const updateEstimate = () => {
+        const clicks = Math.max(1, Math.min(10, Number($('dp-click-count').value) || 2));
+        const seconds = Math.max(3, Math.min(120, Number($('dp-click-interval').value) || 10));
+        $('dp-click-estimate').textContent = `Thời gian dự kiến: ${formatDuration(dirs.length * (25000 + (clicks - 1) * seconds * 1000))}.`;
+      };
+      $('dp-click-count').addEventListener('input', updateEstimate);
+      $('dp-click-interval').addEventListener('input', updateEstimate);
+    }
     $('dp-confirm-yes').addEventListener('click', startRun);
   }
 
@@ -210,7 +233,18 @@
     pendingRun = null;
     $('dp-confirm').classList.add('hidden');
     if (!job) return;
-    const r = await window.app.devPkgRun(job.slug, job.action, job.dirs);
+    if (job.action === 'click-icon') {
+      const clicks = Number($('dp-click-count').value);
+      const seconds = Number($('dp-click-interval').value);
+      if (!Number.isInteger(clicks) || clicks < 1 || clicks > 10 || !Number.isInteger(seconds) || seconds < 3 || seconds > 120) {
+        showToast('Số lần bấm phải từ 1–10; khoảng cách phải từ 3–120 giây.', 'error');
+        pendingRun = job;
+        $('dp-confirm').classList.remove('hidden');
+        return;
+      }
+      job.options = { clicks, intervalMs: seconds * 1000, keepOpen: $('dp-click-keep-open').checked };
+    }
+    const r = await window.app.devPkgRun(job.slug, job.action, job.dirs, job.options);
     if (!r.success) { showToast(r.error || 'Không chạy được', 'error'); return; }
     running = true;
     progress = { slug: job.slug, action: job.action, order: job.dirs.slice(), rows: {}, done: false, doneCount: 0, total: job.dirs.length, elapsedMs: 0, etaMs: 0, etaIsGuess: true, progressRatio: 0 };
