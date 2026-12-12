@@ -30,6 +30,8 @@ const history = require('./src/history');
 const accounts = require('./src/accounts');
 const social = require('./src/socialAccounts');
 const chromeWindows = require('./src/chromeWindows');
+const devPackages = require('./src/devPackages');
+const extAutomation = require('./src/extAutomation');
 const locks = require('./src/locks');
 const { createLockService } = require('./src/lockService');
 
@@ -765,6 +767,137 @@ ipcMain.handle('install-external-extension', async () => {
     id: packed.id, version: packed.version,
     error: written ? null : 'Không ghi được policy vào registry. Thử chạy phần mềm bằng quyền Administrator.',
   };
+});
+
+// ── Gói tiện ích thử nghiệm (phiếu 4b, v1.11.13) — src/devPackages.js + src/extAutomation.js, CLAUDE.md Mục 22 ──
+// Gói nằm ở %LOCALAPPDATA%\UP Media\Chrome Manager\goi-tien-ich\<slug>\. Cài / tải lại / gỡ chạy LẦN LƯỢT từng Chrome bằng UI Automation
+// (cần máy để yên); Chrome khóa bị bỏ qua; Chrome do app mở thì đóng êm sau khi xong, Chrome đang mở sẵn thì để nguyên.
+function devPkgBaseDir() { return path.join(process.env.LOCALAPPDATA || app.getPath('appData'), 'UP Media', 'Chrome Manager', 'goi-tien-ich'); }
+const devPkgState = { running: false, stop: false };
+function devPkgEmit(d) { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('dev-pkg-progress', d); }
+function devPkgFind(slug) { return configStore.getDevPackages().find(p => p.slug === slug) || null; }
+// patch = null → bỏ mục của Chrome đó; ngược lại ghi đè mục
+function devPkgSetEntry(slug, dir, entry) {
+  const list = configStore.getDevPackages();
+  configStore.saveDevPackages(entry ? devPackages.setProfileStatus(list, slug, dir, entry) : devPackages.removeProfileStatus(list, slug, dir));
+}
+async function devPkgPickSource(kind, title) {
+  const res = await dialog.showOpenDialog(mainWindow, kind === 'zip'
+    ? { title, properties: ['openFile'], filters: [{ name: 'Gói nén (.zip)', extensions: ['zip'] }] }
+    : { title, properties: ['openDirectory'], buttonLabel: 'Chọn thư mục này' });
+  if (res.canceled || !res.filePaths.length) return null;
+  return res.filePaths[0];
+}
+
+ipcMain.handle('dev-pkg-list', async () => ({ success: true, packages: configStore.getDevPackages(), baseDir: devPkgBaseDir(), running: devPkgState.running }));
+
+ipcMain.handle('dev-pkg-import', async (_, kind) => {
+  if (devPkgState.running) return { success: false, error: 'Đang chạy cài đặt, chờ xong rồi nhập gói.' };
+  const src = await devPkgPickSource(kind, kind === 'zip' ? 'Chọn file .zip của gói tiện ích' : 'Chọn thư mục gói tiện ích (đã giải nén, có manifest.json)');
+  if (!src) return { success: false, cancelled: true };
+  const list = configStore.getDevPackages();
+  const r = await devPackages.importPackage(src, { baseDir: devPkgBaseDir(), existingSlugs: list.map(p => p.slug) });
+  if (!r.ok) return { success: false, error: r.errors.join('; ') };
+  const rec = devPackages.makeRecord(r, r.slug, r.folder, new Date().toISOString(), null);
+  configStore.saveDevPackages(devPackages.upsertPackage(list, rec));
+  return { success: true, slug: r.slug, name: r.name, version: r.version };
+});
+
+ipcMain.handle('dev-pkg-update', async (_, slug, kind) => {
+  if (devPkgState.running) return { success: false, error: 'Đang chạy cài đặt, chờ xong rồi cập nhật gói.' };
+  const pkg = devPkgFind(slug);
+  if (!pkg) return { success: false, error: 'Không thấy gói này.' };
+  const src = await devPkgPickSource(kind, 'Chọn bản mới của gói "' + pkg.name + '"');
+  if (!src) return { success: false, cancelled: true };
+  const r = await devPackages.importPackage(src, { baseDir: devPkgBaseDir(), slug: pkg.slug, expectName: pkg.name });
+  if (!r.ok) return { success: false, error: r.errors.join('; ') };
+  const rec = devPackages.makeRecord(r, pkg.slug, r.folder, new Date().toISOString(), pkg);
+  configStore.saveDevPackages(devPackages.upsertPackage(configStore.getDevPackages(), rec));
+  return { success: true, slug: pkg.slug, name: r.name, version: r.version };
+});
+
+// Xóa gói khỏi app: chỉ khi không còn Chrome nào ghi "đã cài", hoặc người dùng xác nhận đã gỡ hết (force)
+ipcMain.handle('dev-pkg-delete', async (_, slug, force) => {
+  if (devPkgState.running) return { success: false, error: 'Đang chạy cài đặt, chờ xong rồi xóa gói.' };
+  const pkg = devPkgFind(slug);
+  if (!pkg) return { success: false, error: 'Không thấy gói này.' };
+  const n = devPackages.listInstalledDirs(pkg).length;
+  if (n > 0 && !force) return { success: false, needConfirm: true, installed: n };
+  configStore.saveDevPackages(configStore.getDevPackages().filter(p => p.slug !== slug));
+  try { if (pkg.folder && path.dirname(pkg.folder).toLowerCase() === devPkgBaseDir().toLowerCase()) fs.rmSync(pkg.folder, { recursive: true, force: true }); } catch { /* bỏ qua */ }
+  return { success: true };
+});
+
+ipcMain.handle('dev-pkg-stop', async () => { devPkgState.stop = true; return { success: true, running: devPkgState.running }; });
+
+// 1 Chrome: trả { state, note } — state: xong | bo-qua | bo-qua-khoa | can-lam-tay | loi
+async function devPkgRunOne(pkg, action, dir, udp, customUd, chromePath) {
+  if (lockedBlock(dir)) return { state: 'bo-qua-khoa', note: 'Chrome đang khóa, không đụng' };
+  const profilePath = path.join(udp, dir);
+  const at = new Date().toISOString();
+  const wasRunning = await isChromeRunningForProfile(dir);
+  // Chrome đã đóng thì file hồ sơ là bản đầy đủ: không có gói thì khỏi mở Chrome
+  if (!wasRunning && action !== 'install' && !devPackages.detectInstalled(profilePath, pkg.folder)) {
+    if (action === 'remove') devPkgSetEntry(pkg.slug, dir, null);
+    return { state: 'bo-qua', note: 'Chrome này chưa cài gói (không thấy trong hồ sơ)' };
+  }
+  const res = await extAutomation.runOnChrome({
+    chromePath, userDataDir: customUd, profileDir: dir, profilePath, action, folder: pkg.folder, extName: pkg.name,
+    openFn: () => { syncChromeNameFor(dir); shortcuts.openProfile(dir, customUd); },
+  });
+  const detail = (res.step ? res.step : '') + (res.note ? ': ' + res.note : '');
+  const prev = ((devPkgFind(pkg.slug) || {}).profiles || {})[dir] || {};
+  if (res.ok && (action !== 'remove' || res.verified)) {
+    if (action === 'remove') { devPkgSetEntry(pkg.slug, dir, null); return { state: 'xong', note: 'Đã gỡ' }; }
+    devPkgSetEntry(pkg.slug, dir, { status: devPackages.STATUS.INSTALLED, version: pkg.version, at, note: '', action });
+    return { state: 'xong', note: action === 'install' ? 'Đã cài' : 'Đã tải lại' };
+  }
+  if (action === 'install') devPkgSetEntry(pkg.slug, dir, { status: devPackages.STATUS.MANUAL, version: '', at, note: detail, action });
+  else devPkgSetEntry(pkg.slug, dir, { ...prev, at, note: detail, action });   // tải lại / gỡ hỏng: giữ trạng thái cũ, ghi lý do
+  return { state: 'can-lam-tay', note: detail };
+}
+
+async function devPkgRunLoop(slug, action, dirs) {
+  const config = configStore.getConfig();
+  const customUd = config.settings?.chromeUserDataPath || null;
+  const udp = currentUserDataPath();
+  const chromePath = shortcuts.findChrome();
+  const counts = {};
+  const bump = s => { counts[s] = (counts[s] || 0) + 1; };
+  for (let i = 0; i < dirs.length; i++) {
+    const dir = dirs[i];
+    const base = { slug, action, dir, name: chromeDisplayNames(dir)[0], index: i + 1, total: dirs.length };
+    if (devPkgState.stop) { bump('da-dung'); devPkgEmit({ ...base, state: 'da-dung', note: 'Đã dừng theo yêu cầu' }); continue; }
+    devPkgEmit({ ...base, state: 'dang-lam', note: '' });
+    let out;
+    try {
+      const pkg = devPkgFind(slug);
+      if (!pkg) out = { state: 'loi', note: 'Gói không còn trong app' };
+      else out = await devPkgRunOne(pkg, action, dir, udp, customUd, chromePath);
+    } catch (e) {
+      out = { state: 'loi', note: e.message };
+      try { if (action === 'install') devPkgSetEntry(slug, dir, { status: devPackages.STATUS.ERROR, version: '', at: new Date().toISOString(), note: e.message, action }); } catch { /* bỏ qua */ }
+    }
+    bump(out.state);
+    devPkgEmit({ ...base, ...out });
+  }
+  devPkgEmit({ slug, action, state: 'ket-thuc', counts, stopped: devPkgState.stop });
+}
+
+ipcMain.handle('dev-pkg-run', async (_, slug, action, dirs) => {
+  if (devPkgState.running) return { success: false, error: 'Đang có một lượt chạy khác.' };
+  if (!['install', 'reload', 'remove'].includes(action)) return { success: false, error: 'Thao tác không hợp lệ.' };
+  const pkg = devPkgFind(slug);
+  if (!pkg) return { success: false, error: 'Không thấy gói này.' };
+  if (action !== 'remove' && !fs.existsSync(pkg.folder)) return { success: false, error: 'Thư mục gói đã mất, hãy nhập lại gói.' };
+  const list = Array.from(new Set((Array.isArray(dirs) ? dirs : []).map(String).filter(d => /^(Default|Profile \d+)$/.test(d))));
+  if (!list.length) return { success: false, error: 'Không có Chrome nào để chạy.' };
+  if (!shortcuts.findChrome()) return { success: false, error: 'Không tìm thấy Google Chrome.' };
+  devPkgState.running = true; devPkgState.stop = false;
+  devPkgRunLoop(slug, action, list)
+    .catch(e => devPkgEmit({ slug, action, state: 'ket-thuc', counts: {}, error: e.message }))
+    .finally(() => { devPkgState.running = false; });
+  return { success: true, started: true, total: list.length };
 });
 
 // ── Export / Import dữ liệu cấu hình profile (Excel) ──────
