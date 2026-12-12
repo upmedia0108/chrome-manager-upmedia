@@ -16,7 +16,10 @@ const path = require('path');
 const { execFile, spawn } = require('child_process');
 const chromeWindows = require('./chromeWindows');
 
-const ACTIONS = ['install', 'reload', 'remove', 'close'];
+const ACTIONS = ['install', 'reload', 'remove', 'remove-dups', 'close'];
+const ID_RE = /^[a-p]{32}$/;
+// Nhãn "Phiên bản" trên trang chi tiết (đổi theo ngôn ngữ giao diện của Chrome) — thêm ngôn ngữ khác ở đây
+const VERSION_LABELS = ['Version', 'Phiên bản'];
 // Tab do tiện ích Claude tự mở khi tạo Chrome — đóng trước mỗi bước (khớp theo phần tên tab, không phân biệt hoa thường)
 const CLAUDE_TAB_PATTERNS = ['Claude.ai'];
 
@@ -54,7 +57,7 @@ $VP = [System.Windows.Automation.ValuePattern]
 $IP = [System.Windows.Automation.InvokePattern]
 $TP = [System.Windows.Automation.TogglePattern]
 $WP = [System.Windows.Automation.WindowPattern]
-$H = [IntPtr][long]$hwndNum
+$script:UpmHwnd = [IntPtr][long]$hwndNum
 $script:Res = @{ ok = $false; step = 'chua-lam'; verified = $false; note = '' }
 
 function Fail([string]$step, [string]$note) { throw ('UPM|' + $step + '|' + $note) }
@@ -62,15 +65,15 @@ function Has-Text([string]$s, [string]$sub) { return ($s -and $sub -and ($s.Inde
 
 # Đưa cửa sổ Chrome của profile lên trước (khôi phục nếu thu nhỏ; mẹo phím Alt như chromeWindows.buildFocusScript); không được thì dừng
 function Focus-Win {
-  if ([UPMExt.W]::IsIconic($H)) { [void][UPMExt.W]::ShowWindowAsync($H, 9); Start-Sleep -Milliseconds 400 }
+  if ([UPMExt.W]::IsIconic($script:UpmHwnd)) { [void][UPMExt.W]::ShowWindowAsync($script:UpmHwnd, 9); Start-Sleep -Milliseconds 400 }
   for ($i = 0; $i -lt 3; $i++) {
-    $ok = [UPMExt.W]::SetForegroundWindow($H)
+    $ok = [UPMExt.W]::SetForegroundWindow($script:UpmHwnd)
     if (-not $ok) {
       [UPMExt.W]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [UPMExt.W]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
-      $ok = [UPMExt.W]::SetForegroundWindow($H)
+      $ok = [UPMExt.W]::SetForegroundWindow($script:UpmHwnd)
     }
     Start-Sleep -Milliseconds 250
-    if ([UPMExt.W]::GetForegroundWindow() -eq $H) { return }
+    if ([UPMExt.W]::GetForegroundWindow() -eq $script:UpmHwnd) { return }
   }
   Fail 'khong-dua-len-truoc' 'Windows khong cho dua cua so Chrome len truoc'
 }
@@ -149,10 +152,17 @@ function Open-Ext($w) {
   $last = ''
   for ($try = 1; $try -le 3; $try++) {
     [void](Close-ClaudeTabs $w)
-    Go-Url $w 'chrome://extensions'
+    if ($try -eq 1) { Go-Url $w 'chrome://extensions' } else { Go-Url $w 'chrome://extensions/' }
     Start-Sleep -Milliseconds 700
     $last = Omni-Value $w
-    if ($last.StartsWith('chrome://extensions') -or $last.Contains('extensions')) {
+    # Phải là trang danh sách: ô địa chỉ có extensions và KHÔNG còn ?id=; nút quay lại (closeButton) của trang chi tiết phải vắng mặt
+    if ($last.Contains('extensions') -and -not $last.Contains('?id=')) {
+      $gone = $false; $endGone = (Get-Date).AddSeconds(8)
+      while ((Get-Date) -lt $endGone) {
+        if (-not $w.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, 'closeButton')))) { $gone = $true; break }
+        Start-Sleep -Milliseconds 300
+      }
+      if (-not $gone) { continue }
       $end = (Get-Date).AddSeconds(10)
       while ((Get-Date) -lt $end) {
         foreach ($id in @('devMode', 'searchInput')) {
@@ -183,7 +193,87 @@ function Search-Ext($w, [string]$name) {
   Start-Sleep -Milliseconds 1300
 }
 
+$script:Extra = @{ version = ''; versionMatch = $false; dupIds = @(); removed = @(); skipped = @(); scanNote = '' }
+$mdcCond = New-Object $PC($AE::ClassNameProperty, 'MdTextButton')
+
+# ── Trang chi tiết theo MÃ tiện ích (chrome://extensions/?id=<mã>) ──
+function Texts-Of($w) {
+  $out = @()
+  foreach ($e in $w.FindAll($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, $CT::Text)))) { $out += [string]$e.Current.Name }
+  return ,$out
+}
+# Có mặt = có closeButton (nút quay lại) VÀ Text đúng bằng mã. Mã không tồn tại thì Chrome hiện trang danh sách (không có closeButton)
+function Detail-Present($w, [string]$id) {
+  $cb = $w.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, 'closeButton')))
+  if (-not $cb) { return $false }
+  $c = New-Object System.Windows.Automation.AndCondition((New-Object $PC($AE::NameProperty, $id)), (New-Object $PC($AE::ControlTypeProperty, $CT::Text)))
+  return [bool]($w.FindFirst($TS::Descendants, $c))
+}
+# Gõ địa chỉ, KIỂM ô địa chỉ (thử lại 3 lần), chờ tối đa 8 giây. true = có mặt, false = vắng mặt
+function Open-Detail($w, [string]$id) {
+  $last = ''
+  for ($try = 1; $try -le 3; $try++) {
+    [void](Close-ClaudeTabs $w)
+    Go-Url $w ('chrome://extensions/?id=' + $id)
+    Start-Sleep -Milliseconds 700
+    $last = Omni-Value $w
+    if ($last.Contains('extensions')) {
+      $end = (Get-Date).AddSeconds(8)
+      while ((Get-Date) -lt $end) {
+        if (Detail-Present $w $id) { return $true }
+        Start-Sleep -Milliseconds 300
+      }
+      return $false
+    }
+  }
+  Fail 'khong-mo-duoc-trang-chi-tiet' ('gia tri o dia chi: ' + $last)
+}
+# Phiên bản trên trang chi tiết: Text ngay sau Text nhãn (Version / Phiên bản...); dự phòng: Text đúng bằng phiên bản mong đợi
+function Get-Version($w, [string]$expect) {
+  $t = Texts-Of $w
+  $ver = ''
+  for ($i = 0; $i -lt ($t.Count - 1); $i++) {
+    $n = ([string]$t[$i]).Trim().TrimEnd(':').Trim()
+    foreach ($l in $verLabels) { if ($n -ieq $l) { $ver = ([string]$t[$i + 1]).Trim(); break } }
+    if ($ver) { break }
+  }
+  $match = $false
+  if ($ver) { $match = ($expect -ne '' -and $ver -eq $expect) }
+  elseif ($expect -ne '' -and ($t -contains $expect)) { $ver = $expect; $match = $true }
+  return @{ version = $ver; match = $match }
+}
+function Note-Version($w) {
+  $v = Get-Version $w $expectVersion
+  $script:Extra.version = [string]$v.version
+  $script:Extra.versionMatch = [bool]$v.match
+}
+# Bản trùng tên: trang danh sách lọc theo tên, đọc các Text mã (32 ký tự a-p) khác mã của gói. Không tự gỡ; lỗi thì ghi chú, không làm hỏng kết quả
+function Scan-Dups($w) {
+  try {
+    Open-Ext $w
+    Ensure-Dev $w
+    Search-Ext $w $extName
+    # Trang danh sách: Text mã là chuỗi liền "ID: <mã>" (nhãn đổi theo ngôn ngữ) — cùng logic extractIdsFromTexts trong JS
+    $ids = @(); $seen = 0
+    foreach ($n in (Texts-Of $w)) {
+      if ($n.Length -le 80 -and $n -cmatch '(?:^|[\s:])([a-p]{32})$') {
+        $seen++
+        $found = $Matches[1]
+        if ($found -ne $extId -and -not ($ids -contains $found)) { $ids += $found }
+      }
+    }
+    if ($seen -eq 0) { $script:Extra.scanNote = 'khong doc duoc ma tren trang danh sach' }
+    $script:Extra.dupIds = @($ids)
+  } catch { $script:Extra.dupIds = @(); $script:Extra.scanNote = [string]$_.Exception.Message }
+}
+
 function Do-Install($w) {
+  if (Open-Detail $w $extId) {
+    Note-Version $w
+    $script:Res = @{ ok = $true; step = 'da-co-san'; verified = $true; note = 'Tien ich ma nay da co san, khong tai lai goi' }
+    Scan-Dups $w
+    return
+  }
   Open-Ext $w
   Ensure-Dev $w
   $load = Find-Id $w 'loadUnpacked' 6
@@ -205,67 +295,98 @@ function Do-Install($w) {
   if ($okBtn -eq [IntPtr]::Zero) { Fail 'khong-thay-nut-ok' 'Khong thay nut OK trong hop thoai' }
   [void][UPMExt.W]::SendMessage($okBtn, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
   Start-Sleep -Milliseconds 2000
-  Search-Ext $w $extName
-  $n = (Visible-List $w 'removeButton').Count
-  if ($n -eq 1) { $script:Res = @{ ok = $true; step = 'cai'; verified = $true; note = '' } }
-  else { $script:Res = @{ ok = $false; step = 'kiem-lai-that-bai'; verified = $false; note = ('sau khi tai, tim ra ' + $n + ' the (can dung 1)') } }
+  if (Open-Detail $w $extId) {
+    Note-Version $w
+    $script:Res = @{ ok = $true; step = 'cai'; verified = $true; note = '' }
+  } else {
+    $script:Res = @{ ok = $false; step = 'kiem-lai-that-bai'; verified = $false; note = ('sau khi tai, khong thay tien ich ma ' + $extId) }
+  }
+  Scan-Dups $w
 }
 
 function Do-Reload($w) {
-  Open-Ext $w
-  Ensure-Dev $w
-  Search-Ext $w $extName
-  $cards = Visible-List $w 'removeButton'
-  if ($cards.Count -ne 1) { Fail 'the-khac-1' ('loc ra ' + $cards.Count + ' the (can dung 1)') }
-  $rl = Visible-List $w 'dev-reload-button'
-  if ($rl.Count -lt 1) { Fail 'khong-thay-dev-reload-button' 'Khong thay nut Tai lai cua tien ich' }
-  if (-not (Do-Invoke $rl[0])) { Fail 'khong-bam-duoc-tai-lai' 'Khong bam duoc nut Tai lai' }
-  Start-Sleep -Milliseconds 1800
-  $n = (Visible-List $w 'removeButton').Count
-  $script:Res = @{ ok = ($n -eq 1); step = 'tai-lai'; verified = ($n -eq 1); note = ('the sau khi tai lai: ' + $n) }
+  if (-not (Open-Detail $w $extId)) { Fail 'khong-thay-tien-ich' ('Chrome nay khong co tien ich ma ' + $extId) }
+  $rl = Find-Id $w 'dev-reload-button' 3
+  if (-not $rl) {
+    Open-Ext $w
+    Ensure-Dev $w
+    if (-not (Open-Detail $w $extId)) { Fail 'khong-thay-tien-ich' ('Chrome nay khong co tien ich ma ' + $extId) }
+    $rl = Find-Id $w 'dev-reload-button' 6
+  }
+  if (-not $rl) { Fail 'khong-thay-dev-reload-button' 'Khong thay nut Tai lai cua tien ich' }
+  if (-not (Do-Invoke $rl)) { Fail 'khong-bam-duoc-tai-lai' 'Khong bam duoc nut Tai lai' }
+  Start-Sleep -Milliseconds 2000
+  $pres = $false; $end = (Get-Date).AddSeconds(8)
+  while ((-not $pres) -and (Get-Date) -lt $end) { if (Detail-Present $w $extId) { $pres = $true } else { Start-Sleep -Milliseconds 300 } }
+  if ($pres) { Note-Version $w }
+  $script:Res = @{ ok = $pres; step = 'tai-lai'; verified = $pres; note = '' }
+  Scan-Dups $w
 }
 
-# Hộp xác nhận gỡ: cửa sổ Chrome cấp cao KHÁC cửa sổ chính, cùng tiến trình, tên chứa tên tiện ích; phương án dự phòng: đi lên từ nút
-function Find-Confirm($w, [string]$name, [string]$mainName) {
-  $mdc = New-Object $PC($AE::ClassNameProperty, 'MdTextButton')
-  foreach ($t in $AE::RootElement.FindAll($TS::Children, (New-Object $PC($AE::ClassNameProperty, 'Chrome_WidgetWin_1')))) {
-    if ($t.Current.ProcessId -eq $w.Current.ProcessId -and $t.Current.Name -ne $mainName -and (Has-Text $t.Current.Name $name)) {
-      $b = @($t.FindAll($TS::Descendants, $mdc))
-      if ($b.Count -ge 2) { return $b[0] }
-    }
+# Gỡ tiện ích của trang chi tiết đang mở: bấm Hyperlink trong remove-extension; hộp xác nhận hiện TRONG cửa sổ chính
+# (2 nút MdTextButton mới: Remove/Cancel hay Xóa/Hủy) → bấm nút MỚI đầu tiên
+function Remove-Current($w) {
+  $before = @{}
+  foreach ($b in $w.FindAll($TS::Descendants, $mdcCond)) { $before[(($b.GetRuntimeId()) -join '.')] = $true }
+  $grp = Find-Id $w 'remove-extension' 4
+  if (-not $grp) { Fail 'khong-thay-remove-extension' 'Khong thay khoi go tien ich tren trang chi tiet' }
+  $link = $grp.FindFirst($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, $CT::Hyperlink)))
+  if (-not $link) { Fail 'khong-thay-remove-extension' 'Khong thay lien ket Go tien ich' }
+  if (-not (Do-Invoke $link)) { Fail 'khong-bam-duoc-nut-go' 'Khong bam duoc lien ket Go tien ich' }
+  $new = @(); $end = (Get-Date).AddSeconds(8)
+  while ((Get-Date) -lt $end) {
+    $new = @()
+    foreach ($b in $w.FindAll($TS::Descendants, $mdcCond)) { if (-not $before.ContainsKey((($b.GetRuntimeId()) -join '.'))) { $new += $b } }
+    if ($new.Count -ge 2) { break }
+    Start-Sleep -Milliseconds 300
   }
-  $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
-  foreach ($b in $w.FindAll($TS::Descendants, $mdc)) {
-    $a = $walker.GetParent($b); $hit = $null
-    for ($i = 0; $i -lt 6 -and $a; $i++) {
-      if ((Has-Text $a.Current.Name $name) -and $a.Current.Name -ne $mainName) { $hit = $a; break }
-      $a = $walker.GetParent($a)
-    }
-    if ($hit) {
-      $grp = @($hit.FindAll($TS::Descendants, $mdc))
-      if ($grp.Count -ge 2) { return $grp[0] }
-    }
+  if ($new.Count -lt 2) { Fail 'khong-thay-hop-xac-nhan' 'Khong thay hop xac nhan go tien ich' }
+  # Hộp xác nhận cần ~1 giây để hiện xong; bấm sớm hơn Chrome bỏ qua (đo 12/12/2026). Bấm, kiểm hộp đã đóng, chưa đóng thì bấm lại (tối đa 3 lần)
+  $ids = @($new | ForEach-Object { (($_.GetRuntimeId()) -join '.') })
+  for ($k = 1; $k -le 3; $k++) {
+    Start-Sleep -Milliseconds 1000
+    try { [void](Do-Invoke $new[0]) } catch { }
+    Start-Sleep -Milliseconds 800
+    $still = $false
+    foreach ($b in $w.FindAll($TS::Descendants, $mdcCond)) { if ($ids -contains (($b.GetRuntimeId()) -join '.')) { $still = $true; break } }
+    if (-not $still) { break }
   }
-  return $null
+  Start-Sleep -Milliseconds 1000
 }
 function Do-Remove($w) {
-  Open-Ext $w
-  Search-Ext $w $extName
-  $rm = Visible-List $w 'removeButton'
-  if ($rm.Count -ne 1) { Fail 'the-khac-1' ('loc ra ' + $rm.Count + ' the (can dung 1), khong go') }
-  if (-not (Do-Invoke $rm[0])) { Fail 'khong-bam-duoc-nut-go' 'Khong bam duoc nut Go' }
-  Start-Sleep -Milliseconds 1200
-  $mainName = $w.Current.Name
-  $btn = $null; $until = (Get-Date).AddSeconds(8)
-  while ((-not $btn) -and (Get-Date) -lt $until) {
-    $btn = Find-Confirm $w $extName $mainName
-    if (-not $btn) { Start-Sleep -Milliseconds 300 }
+  if (-not (Open-Detail $w $extId)) {
+    $script:Res = @{ ok = $true; step = 'da-vang'; verified = $true; note = 'Chrome nay khong con tien ich ma nay' }
+    return
   }
-  if (-not $btn) { Fail 'khong-thay-hop-xac-nhan' 'Khong thay hop xac nhan go tien ich' }
-  [void](Do-Invoke $btn)
-  Start-Sleep -Milliseconds 1800
-  $n = (Visible-List $w 'removeButton').Count
-  $script:Res = @{ ok = ($n -eq 0); step = 'go'; verified = ($n -eq 0); note = ('the con lai: ' + $n) }
+  Remove-Current $w
+  $gone = -not (Open-Detail $w $extId)
+  $script:Res = @{ ok = $gone; step = 'go'; verified = $gone; note = $(if ($gone) { '' } else { 'tien ich van con sau khi go' }) }
+}
+# Gỡ bản trùng tên: CHỈ khi trang chi tiết có Text tên (id 'name') đúng bằng tên gói VÀ là tiện ích giải nén (Hyperlink đường dẫn ~\ hoặc X:\). Không bao giờ gỡ mã của gói
+function Do-RemoveDups($w) {
+  $removed = New-Object System.Collections.ArrayList
+  $skipped = New-Object System.Collections.ArrayList
+  $failed = 0
+  foreach ($id in $dupIds) {
+    if ($id -eq $extId) { [void]$skipped.Add($id + ':ma-cua-goi'); continue }
+    try {
+      if (-not (Open-Detail $w $id)) { [void]$skipped.Add($id + ':khong-con'); continue }
+      $nm = $w.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition((New-Object $PC($AE::AutomationIdProperty, 'name')), (New-Object $PC($AE::ControlTypeProperty, $CT::Text)))))
+      $nmv = ''
+      if ($nm) { $nmv = [string]$nm.Current.Name }
+      if (-not [string]::Equals($nmv.Trim(), $extName.Trim(), [StringComparison]::Ordinal)) { [void]$skipped.Add($id + ':khac-ten'); continue }
+      $unp = $false
+      foreach ($lnk in $w.FindAll($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, $CT::Hyperlink)))) {
+        if ([string]$lnk.Current.Name -match '^(~\\|[A-Za-z]:\\)') { $unp = $true; break }
+      }
+      if (-not $unp) { [void]$skipped.Add($id + ':khong-phai-giai-nen'); continue }
+      Remove-Current $w
+      if (Open-Detail $w $id) { $failed++; [void]$skipped.Add($id + ':van-con-sau-khi-go') } else { [void]$removed.Add($id) }
+    } catch { $failed++; [void]$skipped.Add($id + ':loi: ' + [string]$_.Exception.Message) }
+  }
+  $script:Extra.removed = @($removed.ToArray())
+  $script:Extra.skipped = @($skipped.ToArray())
+  $script:Res = @{ ok = ($failed -eq 0); step = 'go-ban-trung'; verified = ($failed -eq 0); note = ('da go ' + $removed.Count + ', bo qua ' + $skipped.Count) }
 }
 # Chốt chặn hồ sơ: dòng lệnh tiến trình sở hữu cửa sổ phải đúng user-data-dir mong đợi (không đoán, không đọc được thì dừng)
 function Norm-Path([string]$p) { return ($p -replace '"', '' -replace "'", '' -replace '/', '\').TrimEnd('\').ToLowerInvariant() }
@@ -316,12 +437,13 @@ function Do-Close($w) {
 }
 
 try {
-  $win = $AE::FromHandle($H)
+  $win = $AE::FromHandle($script:UpmHwnd)
   Check-Profile $win
   switch ($action) {
     'install' { Do-Install $win }
     'reload'  { Do-Reload $win }
     'remove'  { Do-Remove $win }
+    'remove-dups' { Do-RemoveDups $win }
     'close'   { Do-Close $win }
     default   { Fail 'thao-tac-la' $action }
   }
@@ -330,6 +452,7 @@ try {
   if ($m.StartsWith('UPM|')) { $p = $m.Split('|', 3); $script:Res = @{ ok = $false; step = $p[1]; verified = $false; note = $p[2] } }
   else { $script:Res = @{ ok = $false; step = 'loi-script'; verified = $false; note = $m } }
 }
+foreach ($k in @($script:Extra.Keys)) { $script:Res[$k] = $script:Extra[$k] }
 Write-Output (ConvertTo-Json -InputObject $script:Res -Compress)
 `;
 
@@ -340,11 +463,18 @@ function isDefaultUserDataDir(userDataDir, defaultDir = defaultUserDataDir()) {
   return !String(userDataDir || '').trim() || normPath(userDataDir) === normPath(defaultDir);
 }
 
-function buildAutomationScript({ action, hwnd, folder = '', extName = '', claudePatterns = CLAUDE_TAB_PATTERNS, userDataDir = '', defaultUserDataDir: defDir } = {}) {
+function buildAutomationScript({ action, hwnd, folder = '', extName = '', extId = '', expectVersion = '', dupIds = [], claudePatterns = CLAUDE_TAB_PATTERNS, userDataDir = '', defaultUserDataDir: defDir } = {}) {
   if (!ACTIONS.includes(action)) throw new Error('Thao tác không hợp lệ: ' + action);
   if (!/^\d{1,19}$/.test(String(hwnd)) || /^0+$/.test(String(hwnd))) throw new Error('hwnd không hợp lệ');
   if (action === 'install' && !String(folder).trim()) throw new Error('Thiếu thư mục gói');
-  if ((action === 'install' || action === 'reload' || action === 'remove') && !String(extName).trim()) throw new Error('Thiếu tên tiện ích');
+  if ((action === 'install' || action === 'reload' || action === 'remove' || action === 'remove-dups') && !String(extName).trim()) throw new Error('Thiếu tên tiện ích');
+  if (['install', 'reload', 'remove', 'remove-dups'].includes(action) && !ID_RE.test(String(extId))) throw new Error('Mã tiện ích không hợp lệ (cần 32 ký tự a-p)');
+  const dups = Array.isArray(dupIds) ? dupIds.map(String) : [];
+  for (const d of dups) {
+    if (!ID_RE.test(d)) throw new Error('Mã bản trùng không hợp lệ');
+    if (d === String(extId)) throw new Error('Không được gỡ mã của chính gói');
+  }
+  if (action === 'remove-dups' && !dups.length) throw new Error('Thiếu danh sách mã bản trùng');
   const pats = (claudePatterns || []).map(psQuote).join(',');
   const dDir = defDir || defaultUserDataDir();
   const udExpect = isDefaultUserDataDir(userDataDir, dDir) ? '' : String(userDataDir);
@@ -354,10 +484,27 @@ function buildAutomationScript({ action, hwnd, folder = '', extName = '', claude
     `$folder = ${psQuote(folder)}`,
     `$extName = ${psQuote(extName)}`,
     `$claudePats = @(${pats})`,
+    `$extId = ${psQuote(extId)}`,
+    `$expectVersion = ${psQuote(expectVersion)}`,
+    `$dupIds = @(${dups.map(psQuote).join(',')})`,
+    `$verLabels = @(${VERSION_LABELS.map(psQuote).join(',')})`,
     `$udExpect = ${psQuote(udExpect)}`,
     `$udDefault = ${psQuote(dDir)}`,
     PS_BODY.trim(),
   ].join('\n');
+}
+
+// Mã tiện ích trong các Text của trang danh sách (cùng logic Scan-Dups): Text dài tối đa 80 ký tự, kết thúc bằng mã 32 ký tự a-p
+// đứng sau đầu chuỗi, khoảng trắng hoặc dấu ":" (ví dụ "ID: <mã>"). Phân biệt hoa thường. Trả mảng mã, không trùng.
+function extractIdsFromTexts(names) {
+  const out = [];
+  for (const n of Array.isArray(names) ? names : []) {
+    const s = String(n === undefined || n === null ? '' : n);
+    if (s.length > 80) continue;
+    const m = /(?:^|[\s:])([a-p]{32})$/.exec(s);
+    if (m && !out.includes(m[1])) out.push(m[1]);
+  }
+  return out;
 }
 
 // Đọc dòng JSON cuối của stdout → { ok, step, verified, note }. Hỏng thì trả lỗi, không ném.
@@ -368,7 +515,15 @@ function parseResultLine(stdout) {
     try {
       const o = JSON.parse(lines[i]);
       if (o && typeof o === 'object' && !Array.isArray(o)) {
-        return { ok: o.ok === true, step: String(o.step || ''), verified: o.verified === true, note: String(o.note || '') };
+        const arr = v => (Array.isArray(v) ? v : (typeof v === 'string' && v ? [v] : [])).map(String);
+        const res = { ok: o.ok === true, step: String(o.step || ''), verified: o.verified === true, note: String(o.note || '') };
+        if (o.version !== undefined) res.version = String(o.version || '');
+        if (o.versionMatch !== undefined) res.versionMatch = o.versionMatch === true;
+        if (o.dupIds !== undefined) res.dupIds = arr(o.dupIds).filter(x => ID_RE.test(x));
+        if (o.removed !== undefined) res.removed = arr(o.removed).filter(x => ID_RE.test(x));
+        if (o.skipped !== undefined) res.skipped = arr(o.skipped);
+        if (o.scanNote) res.scanNote = String(o.scanNote);
+        return res;
       }
     } catch { /* thử dòng trước */ }
   }
@@ -486,9 +641,9 @@ function spawnChrome({ chromePath, userDataDir, profileDir }) {
 }
 
 // Chạy 1 thao tác trên cửa sổ đã biết hwnd → { ok, step, verified, note }
-async function runAction({ action, hwnd, folder, extName, userDataDir, timeoutMs = 90000 }) {
+async function runAction({ action, hwnd, folder, extName, extId, expectVersion, dupIds, userDataDir, timeoutMs = 90000 }) {
   let script;
-  try { script = buildAutomationScript({ action, hwnd, folder, extName, userDataDir }); }
+  try { script = buildAutomationScript({ action, hwnd, folder, extName, extId, expectVersion, dupIds, userDataDir }); }
   catch (e) { return { ok: false, step: 'tham-so-sai', verified: false, note: e.message }; }
   const r = await runScript(script, { timeoutMs });
   const res = parseResultLine(r.stdout);
@@ -497,7 +652,7 @@ async function runAction({ action, hwnd, folder, extName, userDataDir, timeoutMs
 }
 
 // Đóng êm cửa sổ (WindowPattern.Close), chờ cửa sổ biến mất và Chrome nhả file dữ liệu của profile (tối đa waitMs). KHÔNG diệt tiến trình.
-async function closeProfileWindow({ profileDir, userDataDir, profilePath, hwnd, waitMs = 15000 }) {
+async function closeProfileWindow({ profileDir, userDataDir, profilePath, hwnd, waitMs = 30000 }) {
   const res = await runAction({ action: 'close', hwnd, userDataDir, timeoutMs: 30000 });
   if (!res.ok) return { closed: false, note: res.step + ': ' + res.note };
   const end = Date.now() + waitMs;
@@ -517,7 +672,7 @@ async function closeProfileWindow({ profileDir, userDataDir, profilePath, hwnd, 
 //  → { ok, step, verified, note, wasOpen, closed }
 async function runOnChrome(opts) {
   const o = Object.assign({ closeWhenOpenedByUs: true, timeoutMs: 90000, openWaitMs: 20000 }, opts || {});
-  if (!['install', 'reload', 'remove'].includes(o.action)) return { ok: false, step: 'tham-so-sai', verified: false, note: 'Thao tác không hợp lệ', wasOpen: false, closed: false };
+  if (!['install', 'reload', 'remove', 'remove-dups'].includes(o.action)) return { ok: false, step: 'tham-so-sai', verified: false, note: 'Thao tác không hợp lệ', wasOpen: false, closed: false };
   let win = await findProfileWindow(o.profileDir, o.userDataDir);
   const wasOpen = !!win;
   if (!win) {
@@ -530,7 +685,7 @@ async function runOnChrome(opts) {
     if (!win) return { ok: false, step: 'khong-thay-cua-so', verified: false, note: 'Không thấy cửa sổ Chrome sau ' + Math.round(o.openWaitMs / 1000) + ' giây', wasOpen, closed: false };
     await sleep(2000);   // để Chrome và tiện ích khởi động xong (tiện ích Claude mở tab riêng)
   }
-  const res = await runAction({ action: o.action, hwnd: win.hwnd, folder: o.folder, extName: o.extName, userDataDir: o.userDataDir, timeoutMs: o.timeoutMs });
+  const res = await runAction({ action: o.action, hwnd: win.hwnd, folder: o.folder, extName: o.extName, extId: o.extId, expectVersion: o.expectVersion, dupIds: o.dupIds, userDataDir: o.userDataDir, timeoutMs: o.timeoutMs });
   let closed = false;
   if (!wasOpen && o.closeWhenOpenedByUs) {
     const c = await closeProfileWindow({ profileDir: o.profileDir, userDataDir: o.userDataDir, profilePath: o.profilePath, hwnd: win.hwnd });
@@ -541,7 +696,7 @@ async function runOnChrome(opts) {
 }
 
 module.exports = {
-  ACTIONS, CLAUDE_TAB_PATTERNS,
+  ACTIONS, CLAUDE_TAB_PATTERNS, VERSION_LABELS, ID_RE, extractIdsFromTexts,
   psQuote, parseUserDataDirArg, isDefaultUserDataDir, defaultUserDataDir, buildAutomationScript, parseResultLine, encodePowerShell,
   runScript, pickProfileWindow, findProfileWindow, waitForWindow, spawnChrome,
   runAction, closeProfileWindow, runOnChrome,
