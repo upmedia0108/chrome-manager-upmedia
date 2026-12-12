@@ -1,5 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+if (process.argv.includes('--dev-pkg-overlay')) {
+  contextBridge.exposeInMainWorld('app', {
+    devPkgStop: () => ipcRenderer.invoke('dev-pkg-stop'),
+    onDevPkgProgress: (cb) => ipcRenderer.on('dev-pkg-progress', (_, d) => cb(d)),
+  });
+} else {
 contextBridge.exposeInMainWorld('app', {
   scanProfiles: () => ipcRenderer.invoke('scan-profiles'),
   saveProfileConfig: (dir, data) => ipcRenderer.invoke('save-profile-config', dir, data),
@@ -91,3 +97,4 @@ contextBridge.exposeInMainWorld('app', {
   devPkgStop: () => ipcRenderer.invoke('dev-pkg-stop'),
   onDevPkgProgress: (cb) => ipcRenderer.on('dev-pkg-progress', (_, d) => cb(d)),
 });
+}
