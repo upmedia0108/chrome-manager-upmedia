@@ -547,8 +547,7 @@ Functions:
 
 ## 12. THÔNG TIN MÔI TRƯỜNG
 
-- **Owner:** Tuyen Thanh, UP Media Agency (upmedia0108)
-- **Email liên hệ:** (đã xóa)
+- **Owner:** UP Media Agency
 - **Platform target:** Windows 10/11 x64 ONLY
 - **Electron:** v28
 - **Node.js:** v24 (CI)
