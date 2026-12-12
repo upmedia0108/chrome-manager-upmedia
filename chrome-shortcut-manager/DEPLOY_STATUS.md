@@ -12,6 +12,7 @@
 | _(chờ)_ | **v1.9.0** | _(repo mới)_ | _(chờ CI)_ | Máy owner | — | ⏳ CHƯA nghiệm thu — build đầu tiên trên repo riêng `chrome-manager-upmedia`; cần test: ghim profile, box so sánh quét, Basic/Pro, chống mở trùng (Win 11 24H2) |
 | 12/12/2026 | **v1.11.10** | `5664a68` | v1.11.10 | Máy công ty | Sếp | Đạt — phiếu 1 (chỉ đổi tài liệu, mã app như v1.11.9) |
 | 12/12/2026 | **v2.0.17** | `dd79bbd` | v2.0.17 | Máy chủ | Sếp | Đạt — đã cài và nghiệm thu bản UP Core PM 2.0 |
+| 12/12/2026 | **v2.1.18** | `e46555c` | v2.1.18 | Máy chủ | Sếp | Đạt — phiếu ucp-2a (lõi + mô-đun): mở app đủ thẻ, mở Chrome, khóa bằng mã, Social còn sau khi mở lại, xuất Excel |
 
 ## Hạng mục cần nghiệm thu trên Windows thật (bản v1.8.50 → v1.8.56)
 
