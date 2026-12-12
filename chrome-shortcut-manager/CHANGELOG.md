@@ -2,6 +2,13 @@
 
 Tất cả thay đổi theo từng phiên bản.
 
+## v1.11.15
+- **Tiến trình trực quan cho gói tiện ích thử nghiệm** (phiếu 4d).
+  - PowerShell phát các bước `UPMSTEP` trong khi vẫn giữ JSON kết quả ở dòng cuối; Node đọc stdout theo dòng và chuyển bước hiện tại cho giao diện, không đổi cơ chế chọn hồ sơ, kiểm mã hay xác nhận thao tác.
+  - Modal có thanh tiến trình, phần trăm, thời gian đã chạy, ETA, Chrome và bước hiện tại, cảnh báo không dùng chuột/bàn phím; bảng kết quả thêm thời gian từng Chrome.
+  - Khung nhỏ luôn nổi ở góc dưới phải, không lấy focus khỏi Chrome. Kết thúc hiện tổng kết rồi tự đóng sau 8 giây; biểu tượng taskbar hiện tiến độ, nháy khi xong và Windows gửi thông báo kết quả.
+  - ETA ban đầu dùng mặc định: cài 25 giây, tải lại 18 giây, gỡ 20 giây, gỡ bản trùng 25 giây; sau Chrome đầu tiên dùng trung bình thời gian thực tế.
+
 ## v1.11.14
 - **Gói tiện ích thử nghiệm: nhận diện theo mã tiện ích, xử lý bản trùng tên** (phiếu 4c).
   - Lỗi 1.11.13: Chrome đã có bản cũ cùng tên (giải nén từ thư mục khác) thì tìm theo tên ra 2 thẻ, cả cài, tải lại, gỡ đều báo cần làm tay. Nay mã tiện ích giải nén được tính như Chrome (SHA-256 của đường dẫn UTF-16LE, ổ đĩa viết hoa; có `key` thì theo key) và lưu `extId` trong bản ghi gói.

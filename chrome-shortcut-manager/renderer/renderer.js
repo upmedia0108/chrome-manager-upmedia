@@ -14,6 +14,11 @@ let lastScan = { machineCount: 0, missing: [] }; // kết quả so sánh "Chrome
 
 // ── Changelog — lịch sử phiên bản (mới nhất lên đầu) ──────
 const CHANGELOG = [
+  { v: '1.11.15', items: [
+    'Gói tiện ích thử nghiệm nay có thanh tiến trình, phần trăm, bước đang làm, thời gian đã chạy và thời gian còn lại ước tính cho từng lượt chạy',
+    'Khung tiến trình luôn nổi ở góc dưới phải, nhắc không dùng chuột và bàn phím; xong có tổng kết, thông báo Windows và nháy biểu tượng trên thanh tác vụ',
+    'Bảng từng Chrome có thêm thời gian xử lý. Ước tính ban đầu dùng thời gian mặc định theo thao tác, sau đó tự điều chỉnh theo các Chrome đã hoàn thành',
+  ] },
   { v: '1.11.14', items: [
     'Gói tiện ích thử nghiệm: sửa lỗi báo "cần làm tay" khi Chrome đã có sẵn bản cũ cùng tên. App nay nhận diện tiện ích theo MÃ (tính từ thư mục gói hoặc key), không theo tên: cài lại báo "Đã có sẵn", tải lại và gỡ đúng bản của gói',
     'Bảng trạng thái có cột "Bản trùng tên"; nút "Gỡ bản cũ trùng tên" chỉ gỡ tiện ích giải nén cùng tên nằm ở thư mục khác thư mục gói, bản của gói giữ nguyên',
