@@ -1,0 +1,276 @@
+// Test hàm thuần của gói tiện ích thử nghiệm (phiếu 4b): src/devPackages.js + src/extAutomation.js.
+// Không chạy PowerShell, không mở Chrome.
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const dp = require('../src/devPackages');
+const ea = require('../src/extAutomation');
+
+const ID_A = 'a'.repeat(32);
+const ID_B = 'b'.repeat(32);
+
+// ── slugify ───────────────────────────────────────────────
+test('slugify: bỏ dấu tiếng Việt, chữ thường, gạch nối', () => {
+  assert.strictEqual(dp.slugify('Tiện ích Đăng Bài  UP Media'), 'tien-ich-dang-bai-up-media');
+  assert.strictEqual(dp.slugify('  --Abc_123!!  '), 'abc-123');
+});
+test('slugify: tên rỗng hoặc toàn ký tự lạ thì trả "goi"', () => {
+  assert.strictEqual(dp.slugify(''), 'goi');
+  assert.strictEqual(dp.slugify('!!!'), 'goi');
+  assert.strictEqual(dp.slugify(null), 'goi');
+});
+
+// ── validateManifest ──────────────────────────────────────
+test('validateManifest: manifest đủ trường, có key, tách quyền và quyền truy cập trang', () => {
+  const r = dp.validateManifest({
+    name: 'Gói thử', version: '1.2.3', manifest_version: 3, key: 'MIIBIjAN',
+    permissions: ['tabs', 'storage', 'https://*.example.com/*', '<all_urls>'],
+    host_permissions: ['https://a.example.com/*'],
+  });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.name, 'Gói thử');
+  assert.strictEqual(r.version, '1.2.3');
+  assert.strictEqual(r.hasKey, true);
+  assert.deepStrictEqual(r.permissions, ['tabs', 'storage']);
+  assert.deepStrictEqual(r.hostPermissions, ['https://*.example.com/*', '<all_urls>', 'https://a.example.com/*']);
+  assert.deepStrictEqual(r.errors, []);
+});
+test('validateManifest: không có key thì hasKey=false', () => {
+  const r = dp.validateManifest({ name: 'X', version: '1.0', manifest_version: 2 });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.hasKey, false);
+});
+test('validateManifest: thiếu name, version, manifest_version sai thì báo lỗi từng trường', () => {
+  const r = dp.validateManifest({ manifest_version: 1 });
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.errors.length, 3);
+  assert.ok(r.errors.some(e => e.includes('"name"')));
+  assert.ok(r.errors.some(e => e.includes('"version"')));
+  assert.ok(r.errors.some(e => e.includes('"manifest_version"')));
+});
+test('validateManifest: không phải đối tượng, version sai dạng', () => {
+  assert.strictEqual(dp.validateManifest(null).ok, false);
+  assert.strictEqual(dp.validateManifest([]).ok, false);
+  const r = dp.validateManifest({ name: 'X', version: 'abc', manifest_version: 3 });
+  assert.strictEqual(r.ok, false);
+});
+test('validateManifest: tên __MSG_x__ đọc từ _locales của default_locale', () => {
+  const files = { '_locales/vi/messages.json': { Ext_Name: { message: 'Tên Tiếng Việt' } } };
+  const r = dp.validateManifest({ name: '__MSG_ext_name__', version: '1.0', manifest_version: 3, default_locale: 'vi' }, files);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.name, 'Tên Tiếng Việt');
+  // không có messages.json → lỗi
+  const bad = dp.validateManifest({ name: '__MSG_ext_name__', version: '1.0', manifest_version: 3, default_locale: 'vi' }, {});
+  assert.strictEqual(bad.ok, false);
+});
+
+// ── findUnpackedInstall ───────────────────────────────────
+test('findUnpackedInstall: trùng đường dẫn khác hoa thường, dấu / và dấu \\ cuối', () => {
+  const settings = { [ID_A]: { location: 4, path: 'C:\\Users\\Ten\\AppData\\Local\\UP Media\\Chrome Manager\\goi-tien-ich\\goi-thu' } };
+  const r = dp.findUnpackedInstall(settings, 'c:/users/ten/appdata/local/up media/chrome manager/goi-tien-ich/goi-thu\\');
+  assert.deepStrictEqual(r, { id: ID_A });
+});
+test('findUnpackedInstall: bỏ mục location khác 4, mã không hợp lệ, thư mục khác', () => {
+  const settings = {
+    [ID_A]: { location: 1, path: 'C:\\goi' },
+    [ID_B]: { location: 4, path: 'C:\\khac' },
+    notAnId: { location: 4, path: 'C:\\goi' },
+  };
+  assert.strictEqual(dp.findUnpackedInstall(settings, 'C:\\goi'), null);
+  assert.strictEqual(dp.findUnpackedInstall(null, 'C:\\goi'), null);
+  assert.strictEqual(dp.findUnpackedInstall(settings, ''), null);
+});
+test('detectInstalled: gộp Preferences + Secure Preferences của profile', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'upm-test-prof-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'Preferences'), JSON.stringify({ extensions: { settings: { [ID_A]: { location: 4 } } } }));
+    fs.writeFileSync(path.join(dir, 'Secure Preferences'), '\uFEFF' + JSON.stringify({ extensions: { settings: { [ID_A]: { path: 'D:\\Goi\\Thu' } } } }));
+    assert.deepStrictEqual(dp.detectInstalled(dir, 'd:\\goi\\thu'), { id: ID_A });
+    assert.strictEqual(dp.detectInstalled(dir, 'd:\\goi\\khac'), null);
+    assert.strictEqual(dp.detectInstalled(path.join(dir, 'khong-co'), 'd:\\goi\\thu'), null);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ── danh sách gói ─────────────────────────────────────────
+test('danh sách gói: upsert, đặt/bỏ trạng thái Chrome, chỉ xóa khi không còn da-cai', () => {
+  const rec = dp.makeRecord({ name: 'G', version: '1.0', permissions: ['tabs'], hostPermissions: [], hasKey: false }, 'g', 'C:\\g', 'T1', null);
+  let list = dp.upsertPackage([], rec);
+  assert.strictEqual(list.length, 1);
+  list = dp.setProfileStatus(list, 'g', 'Profile 1', { status: 'da-cai', version: '1.0', at: 'T2', note: '' });
+  list = dp.setProfileStatus(list, 'g', 'Profile 2', { status: 'can-lam-tay', version: '', at: 'T2', note: 'x' });
+  assert.deepStrictEqual(dp.listInstalledDirs(list[0]), ['Profile 1']);
+  assert.strictEqual(dp.canDeletePackage(list[0]), false);
+  list = dp.removeProfileStatus(list, 'g', 'Profile 1');
+  assert.strictEqual(dp.canDeletePackage(list[0]), true);
+  // cập nhật giữ trạng thái và ngày nhập
+  const rec2 = dp.makeRecord({ name: 'G', version: '1.1', permissions: [], hostPermissions: [], hasKey: false }, 'g', 'C:\\g', 'T3', list[0]);
+  assert.strictEqual(rec2.importedAt, 'T1');
+  assert.strictEqual(rec2.updatedAt, 'T3');
+  assert.ok(rec2.profiles['Profile 2']);
+});
+
+// ── importPackage (thư mục) ───────────────────────────────
+function writePkg(dir, name, version) {
+  fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ name, version, manifest_version: 3 }));
+  fs.writeFileSync(path.join(dir, 'sub', 'a.js'), 'v' + version);
+}
+test('importPackage: nhập thư mục, cập nhật ghi đè CÙNG thư mục, từ chối khác tên và trùng slug', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'upm-test-imp-'));
+  try {
+    const baseDir = path.join(root, 'goi');
+    const src1 = path.join(root, 'nguon1'); writePkg(src1, 'Gói Thử', '1.0.0');
+    const r1 = await dp.importPackage(src1, { baseDir, existingSlugs: [] });
+    assert.strictEqual(r1.ok, true);
+    assert.strictEqual(r1.slug, 'goi-thu');
+    assert.strictEqual(r1.folder, path.join(baseDir, 'goi-thu'));
+    assert.ok(fs.existsSync(path.join(r1.folder, 'sub', 'a.js')));
+    // nhập lại cùng tên như gói mới → từ chối
+    const dup = await dp.importPackage(src1, { baseDir, existingSlugs: ['goi-thu'] });
+    assert.strictEqual(dup.ok, false);
+    // cập nhật: cùng thư mục, nội dung mới
+    const src2 = path.join(root, 'nguon2'); writePkg(src2, 'Gói Thử', '1.1.0');
+    const r2 = await dp.importPackage(src2, { baseDir, slug: 'goi-thu', expectName: 'Gói Thử' });
+    assert.strictEqual(r2.ok, true);
+    assert.strictEqual(r2.folder, r1.folder);
+    assert.strictEqual(r2.replaced, true);
+    assert.strictEqual(fs.readFileSync(path.join(r1.folder, 'sub', 'a.js'), 'utf8'), 'v1.1.0');
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(r1.folder, 'manifest.json'), 'utf8')).version, '1.1.0');
+    // cập nhật bằng gói tên khác → từ chối, bản cũ còn nguyên
+    const src3 = path.join(root, 'nguon3'); writePkg(src3, 'Gói Khác', '9.0.0');
+    const r3 = await dp.importPackage(src3, { baseDir, slug: 'goi-thu', expectName: 'Gói Thử' });
+    assert.strictEqual(r3.ok, false);
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(r1.folder, 'manifest.json'), 'utf8')).version, '1.1.0');
+    // thư mục không có manifest
+    const empty = path.join(root, 'rong'); fs.mkdirSync(empty);
+    assert.strictEqual((await dp.importPackage(empty, { baseDir })).ok, false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+test('findManifestRoot: gốc, một thư mục con duy nhất, nhiều thư mục con', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'upm-test-mr-'));
+  try {
+    const a = path.join(root, 'a'); fs.mkdirSync(path.join(a, 'in'), { recursive: true });
+    fs.writeFileSync(path.join(a, 'in', 'manifest.json'), '{}');
+    assert.strictEqual(dp.findManifestRoot(a), path.join(a, 'in'));
+    fs.mkdirSync(path.join(a, 'in2'));
+    assert.strictEqual(dp.findManifestRoot(a), null);
+    fs.writeFileSync(path.join(a, 'manifest.json'), '{}');
+    assert.strictEqual(dp.findManifestRoot(a), a);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// ── Thoát chuỗi PowerShell ────────────────────────────────
+test('psQuote: nhân đôi nháy đơn (kể cả nháy cong), giữ nguyên nháy kép, $ và dấu backtick', () => {
+  assert.strictEqual(ea.psQuote("a'b"), "'a''b'");
+  assert.strictEqual(ea.psQuote('a"b$c`d'), "'a\"b$c`d'");
+  assert.strictEqual(ea.psQuote('\u2018x\u2019'), "'\u2018\u2018x\u2019\u2019'");
+  assert.strictEqual(ea.psQuote(null), "''");
+});
+test('buildAutomationScript: tên và đường dẫn có \', ", `, $ chỉ nằm trong chuỗi nháy đơn đã thoát', () => {
+  const evil = "x'; Remove-Item C:\\ -Recurse; '\"`$(calc)";
+  const folder = "C:\\a'b\\\"c`d$e";
+  const s = ea.buildAutomationScript({ action: 'install', hwnd: '12345', folder, extName: evil });
+  const lines = s.split('\n');
+  assert.ok(lines.includes('$extName = ' + ea.psQuote(evil)));
+  assert.ok(lines.includes('$folder = ' + ea.psQuote(folder)));
+  assert.ok(lines.includes('$hwndNum = 12345'));
+  assert.ok(lines.includes("$claudePats = @('Claude.ai')"));
+  assert.ok(!lines.some(l => l.startsWith('Remove-Item')));          // không có dòng lệnh chèn thêm
+  assert.ok(!s.includes('P4a'));                                       // không dùng tên namespace của script thử
+  assert.ok(s.includes("'UPMExt.W'"));
+});
+test('buildAutomationScript: từ chối thao tác lạ, hwnd không phải số, thiếu tên hoặc thư mục', () => {
+  assert.throws(() => ea.buildAutomationScript({ action: 'format', hwnd: '1', extName: 'x' }));
+  assert.throws(() => ea.buildAutomationScript({ action: 'reload', hwnd: '1; calc', extName: 'x' }));
+  assert.throws(() => ea.buildAutomationScript({ action: 'reload', hwnd: '0', extName: 'x' }));
+  assert.throws(() => ea.buildAutomationScript({ action: 'install', hwnd: '1', extName: 'x', folder: '' }));
+  assert.throws(() => ea.buildAutomationScript({ action: 'remove', hwnd: '1', extName: ' ' }));
+  assert.doesNotThrow(() => ea.buildAutomationScript({ action: 'close', hwnd: '77' }));
+});
+
+// ── Đọc dòng JSON kết quả ─────────────────────────────────
+test('parseResultLine: lấy dòng JSON cuối, bỏ qua dòng nhiễu', () => {
+  const out = 'rác\r\n{"ok":false,"step":"cu"}\r\n{"ok":true,"step":"cai","verified":true,"note":"tốt"}\r\n\r\n';
+  assert.deepStrictEqual(ea.parseResultLine(out), { ok: true, step: 'cai', verified: true, note: 'tốt' });
+});
+test('parseResultLine: hỏng hoặc rỗng thì trả lỗi, không ném', () => {
+  for (const bad of ['', null, undefined, 'không có json', '{hỏng', '[1,2]', '{"ok":"có"}']) {
+    const r = ea.parseResultLine(bad);
+    assert.strictEqual(r.ok, false);
+    assert.strictEqual(typeof r.step, 'string');
+  }
+  assert.strictEqual(ea.parseResultLine('{hỏng').step, 'khong-doc-duoc-ket-qua');
+});
+
+// ── Chọn cửa sổ của profile (dữ liệu đo thật Chrome 158) ──
+const DEF = 'C:\\Users\\u\\AppData\\Local\\Google\\Chrome\\User Data';
+const REAL = { hwnd: '10', aumid: 'Chrome.UserData.Profile1', relaunch: '"C:\\chrome.exe" --profile-directory="Profile 1"', dir: 'Profile 1' };
+const TMP1 = { hwnd: '20', aumid: 'Chrome.ud.Profile1', relaunch: '', dir: 'Profile 1' };
+const TMPD = { hwnd: '30', aumid: 'Chrome.ud.Default', relaunch: '', dir: 'Default' };
+const REALD = { hwnd: '40', aumid: 'Chrome', relaunch: '"C:\\chrome.exe" --profile-directory=Default', dir: 'Default' };
+
+test('pickProfileWindow: ca sự cố — hồ sơ tạm KHÔNG được lùi sang cửa sổ Chrome thật', () => {
+  assert.strictEqual(ea.pickProfileWindow([REAL], 'Profile 1', 'C:\\t\\ud', DEF), null);
+  assert.strictEqual(ea.pickProfileWindow([REAL, REALD], 'Default', 'C:\\t\\ud', DEF), null);
+});
+test('pickProfileWindow: hồ sơ tạm chọn đúng cửa sổ Chrome.ud.*, kể cả Default', () => {
+  assert.strictEqual(ea.pickProfileWindow([REAL, TMP1, TMPD], 'Profile 1', 'C:\\t\\ud', DEF).hwnd, '20');
+  assert.strictEqual(ea.pickProfileWindow([REAL, REALD, TMP1, TMPD], 'default', 'C:\\t\\UD\\', DEF).hwnd, '30');
+});
+test('pickProfileWindow: mặc định chọn Chrome.UserData.* hoặc Chrome, không chọn Chrome.ud.*', () => {
+  assert.strictEqual(ea.pickProfileWindow([TMP1, REAL], 'Profile 1', null, DEF).hwnd, '10');
+  assert.strictEqual(ea.pickProfileWindow([TMP1], 'Profile 1', '', DEF), null);
+  assert.strictEqual(ea.pickProfileWindow([TMPD, REALD], 'Default', DEF.toLowerCase(), DEF).hwnd, '40');
+  assert.strictEqual(ea.pickProfileWindow([{ ...REAL, relaunch: '"x" --user-data-dir="D:\\khac" --profile-directory="Profile 1"' }], 'Profile 1', null, DEF), null);
+});
+test('pickProfileWindow: tag trùng UserData nhưng khác đường dẫn mặc định, không có relaunch → null; có relaunch khớp → nhận', () => {
+  const other = 'D:\\x\\User Data';
+  assert.strictEqual(ea.pickProfileWindow([REAL], 'Profile 1', other, DEF), null);
+  const withRel = { hwnd: '50', aumid: 'Chrome.UserData.Profile1', relaunch: '"c" --user-data-dir="D:\\x\\User Data" --profile-directory="Profile 1"', dir: 'Profile 1' };
+  assert.strictEqual(ea.pickProfileWindow([REAL, withRel], 'Profile 1', other, DEF).hwnd, '50');
+  assert.strictEqual(ea.pickProfileWindow([REAL], '', null, DEF), null);
+});
+test('buildAutomationScript: có $udExpect/$udDefault đã psQuote và kiểm hồ sơ TRƯỚC switch thao tác', () => {
+  const s = ea.buildAutomationScript({ action: 'close', hwnd: '9', userDataDir: "C:\\t'\\ud", defaultUserDataDir: DEF });
+  const lines = s.split('\n');
+  assert.ok(lines.includes('$udExpect = ' + ea.psQuote("C:\\t'\\ud")));
+  assert.ok(lines.includes('$udDefault = ' + ea.psQuote(DEF)));
+  const iCheck = lines.indexOf('  Check-Profile $win');
+  const iSwitch = lines.findIndex(l => l.startsWith('  switch ($action)'));
+  assert.ok(iCheck > 0 && iSwitch > iCheck);
+  const d = ea.buildAutomationScript({ action: 'close', hwnd: '9', userDataDir: DEF.toLowerCase(), defaultUserDataDir: DEF });
+  assert.ok(d.split('\n').includes("$udExpect = ''"));   // mặc định → rỗng
+});
+
+// ── Đọc --user-data-dir từ dòng lệnh ──────────────────────
+test('parseUserDataDirArg: 3 dạng (nháy quanh giá trị, nháy quanh cả tham số, không nháy)', () => {
+  const p = ea.parseUserDataDirArg;
+  assert.deepStrictEqual(p('"C:\\c.exe" --user-data-dir="D:\\a b\\User Data" --x'), { present: true, ok: true, value: 'D:\\a b\\User Data' });
+  assert.deepStrictEqual(p('"C:\\c.exe" "--user-data-dir=D:\\a b\\User Data" --profile-directory=Default'), { present: true, ok: true, value: 'D:\\a b\\User Data' });
+  assert.deepStrictEqual(p('c.exe --user-data-dir=D:\\ab\\ud --profile-directory=Default'), { present: true, ok: true, value: 'D:\\ab\\ud' });
+  assert.deepStrictEqual(p('c.exe --profile-directory=Default'), { present: false, ok: true, value: '' });
+});
+test('parseUserDataDirArg: dạng hỏng (cách bằng dấu cách, thiếu nháy đóng, rỗng) → ok=false', () => {
+  const p = ea.parseUserDataDirArg;
+  for (const bad of ['c.exe --user-data-dir "D:\\a b"', 'c.exe --user-data-dir="D:\\a b', 'c.exe "--user-data-dir=D:\\a b', 'c.exe --user-data-dir=', 'c.exe --user-data-dir="" --x']) {
+    const r = p(bad);
+    assert.strictEqual(r.present, true, bad);
+    assert.strictEqual(r.ok, false, bad);
+  }
+});
+test('pickProfileWindow: relaunch có user-data-dir có dấu cách / dạng hỏng', () => {
+  const w = rel => ({ hwnd: '7', aumid: 'Chrome.UserData.Profile1', relaunch: rel, dir: 'Profile 1' });
+  const ud = 'D:\\a b\\User Data';
+  assert.strictEqual(ea.pickProfileWindow([w('"c" "--user-data-dir=D:\\a b\\User Data" --profile-directory="Profile 1"')], 'Profile 1', ud, DEF).hwnd, '7');
+  assert.strictEqual(ea.pickProfileWindow([w('c --user-data-dir "D:\\a b\\User Data"')], 'Profile 1', ud, DEF), null);
+  assert.strictEqual(ea.pickProfileWindow([w('c --user-data-dir "D:\\a b\\User Data"')], 'Profile 1', null, DEF), null);
+});
+test('buildAutomationScript: chứa hàm Get-UdArg và Check-Profile dùng nó', () => {
+  const s = ea.buildAutomationScript({ action: 'install', hwnd: '1', folder: 'C:\\a', extName: 'x', userDataDir: 'D:\\a b\\ud', defaultUserDataDir: DEF });
+  assert.ok(s.includes('function Get-UdArg('));
+  assert.ok(s.includes('$a = Get-UdArg $cmd'));
+  assert.ok(!s.includes('(?:"([^"]+)"|(\\S+))'));      // regex cũ đã bỏ
+});
