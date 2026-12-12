@@ -16,7 +16,7 @@
 > Cập nhật lần cuối: **v1.11.0** (khóa mở Chrome bằng mã + cảnh báo khi mở + phát hiện sửa file — **Mục 20**). Trước đó **v1.10.6** (sửa nhận diện Chrome đang mở theo từng profile + nhảy đúng cửa sổ — Mục 19). Trước đó **v1.10.0** (định vị Chrome đang mở + đồng bộ tên lên Chrome — Mục 17). Trước đó v1.9.4 (sửa bộ lọc "Chưa đặt tên" — Mục 16), v1.9.0 (repo riêng + ghim profile + box so sánh quét + Basic/Pro + chống mở trùng bền trên Win 11 24H2) — Mục 15.
 > **Cổng MCP cho Claude Desktop** (Claude tìm & mở Chrome theo tên): thư mục `mcp-server/` — Mục 18 + `mcp-server/README.md`.
 > **Repo hiện tại:** `github.com/UP-Media-Agency/up-core-pm` (tên app: **UP Core PM**, v2.0.0 — Mục 23; trước đó `upmedia0108/chrome-manager-upmedia`). Nhánh phát hành vẫn là `main`.
-> **Bản mới nhất: v2.4.0** — mô-đun Thông số máy (`modules/thong-so-may/`, mọi máy) — **Mục 26**. Trước đó v2.2.0: mô-đun Hạn mức hsa (`modules/han-muc/`, chỉ máy chủ) — **Mục 25**. Trước đó v2.1.0: app tách thành lõi (`core/`) + mô-đun (`modules/chrome/`), `main.js` chỉ còn khởi tạo — **Mục 24** + `tài-liệu/KIEN-TRUC.md`.
+> **Bản mới nhất: v2.3.0** — mô-đun Thông số máy (`modules/thong-so-may/`, mọi máy) — **Mục 26**. Trước đó v2.2.0: mô-đun Hạn mức hsa (`modules/han-muc/`, chỉ máy chủ) — **Mục 25**. Trước đó v2.1.0: app tách thành lõi (`core/`) + mô-đun (`modules/chrome/`), `main.js` chỉ còn khởi tạo — **Mục 24** + `tài-liệu/KIEN-TRUC.md`.
 
 ---
 
@@ -924,7 +924,7 @@ Ctrl+F tìm kiếm · Ctrl+N thêm Chrome · Ctrl+O đổi kiểu hiển thị �
 - Bật máy chủ: tạo `%APPDATA%\chrome-manager-upmedia\vai-tro.json` = `{ "vaiTro": "may-chu" }` rồi mở lại app. Máy không có tệp này là máy con, không thấy nút.
 - Cần nghiệm thu trên Windows thật: máy chủ thấy nút, "Làm mới" ra đủ dòng như `python bang_han_muc.py --in`; tắt hsa rồi bấm "Mở bảng hsa" thấy bảng lên và tiến trình `pythonw` không ở mức Administrator; máy con không thấy nút.
 
-## 26. Mô-đun Thông số máy (v2.4.0, 12/12/2026)
+## 26. Mô-đun Thông số máy (v2.3.0, 12/12/2026)
 
 > Phiếu ucp-8. Mỗi máy tự đọc cấu hình, hiện trong app, chấm Tốt / Trung bình / Yếu kèm lý do; nhân sự "Sao chép báo cáo" gửi Sếp qua Fiine hoặc "Lưu file ra Desktop". Gom tự động về máy chủ để phiếu ucp-4 (Mô-đun Máy con).
 

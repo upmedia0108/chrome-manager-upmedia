@@ -135,7 +135,7 @@ test('hợp đồng IPC: mọi kênh trong preload.js được lõi + mô-đun (
   assert.deepStrictEqual(thua, [], 'kênh đăng ký mà preload không gọi');
 
   // Đủ 85 kênh cũ + 3 kênh lõi mới + 3 kênh han-muc + 3 kênh thong-so-may = 94;
-  // 12 kênh lõi, 76 kênh mô-đun Chrome, 3 kênh han-muc, 3 kênh thong-so-may (v2.4.0)
+  // 12 kênh lõi, 76 kênh mô-đun Chrome, 3 kênh han-muc, 3 kênh thong-so-may (v2.3.0)
   assert.strictEqual(daDangKy.length, KENH_CU + KENH_LOI_MOI.length + KENH_HAN_MUC.length + KENH_THONG_SO_MAY.length);
   assert.strictEqual(daDangKy.length, 94);
   assert.deepStrictEqual(boNap.kenhCua('han-muc').sort(), [...KENH_HAN_MUC].sort());

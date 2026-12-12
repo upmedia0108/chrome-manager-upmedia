@@ -1,4 +1,4 @@
-// ── Mô-đun Thông số máy (ucp v2.4.0): chạy ở cả máy chủ lẫn máy con ──
+// ── Mô-đun Thông số máy (ucp v2.3.0): chạy ở cả máy chủ lẫn máy con ──
 // Đọc cấu hình máy bằng một script PowerShell (modules/thong-so-may/thongSo.js), chấm Tốt / Trung bình / Yếu,
 // cho nhân sự sao chép báo cáo (gửi Sếp qua Fiine) hoặc lưu ra Desktop.
 // activate không chạy tiến trình nào; Electron chỉ nạp khi kênh được gọi (test nạp mô-đun ngoài Electron được).

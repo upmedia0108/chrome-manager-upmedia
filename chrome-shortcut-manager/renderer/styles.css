@@ -721,7 +721,7 @@ textarea.np-input{min-height:64px;line-height:1.5}
 .hm-msg{white-space:pre-wrap;font-family:'Be Vietnam Pro','Segoe UI',sans-serif;color:var(--muted)}
 .hm-msg-err{color:var(--danger)}
 .hm-luc{font-size:11.5px;margin-top:6px}
-/* Thông số máy (v2.4.0, mô-đun thong-so-may) — chỉ dùng màu brand có sẵn */
+/* Thông số máy (v2.3.0, mô-đun thong-so-may) — chỉ dùng màu brand có sẵn */
 .modal-thongsomay{width:760px}
 .tsm-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 .tsm-actions{display:flex;gap:8px;margin-left:auto}

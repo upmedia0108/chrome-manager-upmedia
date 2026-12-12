@@ -1,4 +1,4 @@
-// Giao diện "Thông số máy" (ucp v2.4.0, mô-đun thong-so-may) — nạp SAU hanMucUi.js.
+// Giao diện "Thông số máy" (ucp v2.3.0, mô-đun thong-so-may) — nạp SAU hanMucUi.js.
 // Nút ở header chỉ hiện khi lõi báo mô-đun thong-so-may đang chạy. Dữ liệu máy đưa vào bằng textContent,
 // không dùng innerHTML. Không tự chạy định kỳ: chỉ đọc khi mở modal hoặc bấm "Đọc lại".
 // Sao chép, lưu file dùng báo cáo của lần đọc gần nhất ở tiến trình chính (giao diện không gửi chữ xuống).

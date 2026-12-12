@@ -1,4 +1,4 @@
-// ── Mô-đun Thông số máy (ucp v2.4.0): đọc cấu hình máy, chấm hiệu năng Tốt / Trung bình / Yếu ──
+// ── Mô-đun Thông số máy (ucp v2.3.0): đọc cấu hình máy, chấm hiệu năng Tốt / Trung bình / Yếu ──
 // Một script PowerShell (CIM, không cần quyền Administrator) in đúng một dòng JSON cuối; mỗi phần bọc try/catch
 // riêng, phần lỗi thành null. Phần đầu tệp là hàm thuần (có test), phần sau là dịch vụ chạy tiến trình.
 // KHÔNG thu: tên người dùng Windows, số sê-ri, địa chỉ MAC, IP, danh sách phần mềm, lịch sử.

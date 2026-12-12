@@ -1,4 +1,4 @@
-// Test mô-đun Thông số máy — ucp v2.4.0. Chạy: npm test
+// Test mô-đun Thông số máy — ucp v2.3.0. Chạy: npm test
 // Không chạy PowerShell thật: tiến trình, dữ liệu máy đều là bản giả.
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -287,9 +287,9 @@ test('danhGia: có yếu thì Yếu dù có tốt; có cảnh báo không yếu 
 test('baoCaoVanBan: tiêu đề, giờ, mức chung, lý do, đủ nhóm; không có undefined/null/NaN', () => {
   const t = ts.chuanHoa(rawDu(), { bayGio: LUC });
   const dg = ts.danhGia(t, { soHoSoChrome: 60 });
-  const vb = ts.baoCaoVanBan(t, dg, { phienBan: '2.4.0', luc: LUC });
+  const vb = ts.baoCaoVanBan(t, dg, { phienBan: '2.3.0', luc: LUC });
   const dong = vb.split('\n');
-  assert.strictEqual(dong[0], 'Thông số máy MAY-01 – UP Core PM 2.4.0');
+  assert.strictEqual(dong[0], 'Thông số máy MAY-01 – UP Core PM 2.3.0');
   assert.match(dong[1], /^Giờ đọc: \d\d:\d\d \d\d\/\d\d\/2026$/);
   assert.strictEqual(dong[2], `Mức chung: ${dg.nhan}`);
   for (const n of ['Máy:', 'Windows:', 'CPU:', 'RAM:', 'Ổ cứng:', 'Phân vùng:', 'Card màn hình:', 'Pin:']) assert.ok(dong.includes(n), `thiếu nhóm ${n}`);
@@ -347,7 +347,7 @@ test('dịch vụ: gọi chồng chỉ chạy một tiến trình, trả cùng k
   const dv = ts.taoDichVuThongSo({
     spawnFn: (lenh, doiSo, tuyChon) => { goi.push({ lenh, doiSo, tuyChon }); return tienTrinhGia({ stdout: 'WARNING rac\r\n' + JSON.stringify(rawDu()) + '\r\n' }); },
     nhatKy: nk,
-    phienBan: () => '2.4.0',
+    phienBan: () => '2.3.0',
     bayGio: () => new Date(LUC),
   });
   assert.strictEqual(dv.ganNhat(), null);
@@ -360,7 +360,7 @@ test('dịch vụ: gọi chồng chỉ chạy một tiến trình, trả cùng k
   assert.strictEqual(r.thongSo.may.ten, 'MAY-01');
   assert.strictEqual(r.luc, LUC);
   assert.ok(['tot', 'trung-binh', 'yeu'].includes(r.danhGia.muc));
-  assert.match(r.vanBan, /^Thông số máy MAY-01 – UP Core PM 2\.4\.0/);
+  assert.match(r.vanBan, /^Thông số máy MAY-01 – UP Core PM 2\.3\.0/);
   assert.ok(Array.isArray(r.bang) && r.bang.length === 8);
   assert.strictEqual(dv.ganNhat().vanBan, r.vanBan);
   const chu = nk.ds.map(x => x[1]).join('\n');

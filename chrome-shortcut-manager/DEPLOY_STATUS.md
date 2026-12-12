@@ -16,7 +16,7 @@
 | 12/12/2026 | **v2.2.19** | `3b57360` | v2.2.19 | Máy chủ | Sếp | Đạt — phiếu ucp-3 (mô-đun Hạn mức hsa): nút Hạn mức hsa hiện ở máy chủ, bảng đọc đủ dòng, "Mở bảng hsa" mở lại bảng ở rìa màn hình |
 | _(chờ)_ | **v2.4.x** | _(chờ gộp)_ | _(chờ CI)_ | Máy chủ + một máy con | — | ⏳ CHƯA nghiệm thu — phiếu ucp-8 (mô-đun Thông số máy), xem mục dưới |
 
-## Chờ nghiệm thu: v2.4.0 — mô-đun Thông số máy (phiếu ucp-8)
+## Chờ nghiệm thu: v2.3.0 — mô-đun Thông số máy (phiếu ucp-8)
 
 - [ ] Máy chủ: cập nhật app, thấy nút Thông số máy (biểu tượng màn hình) ở thanh trên; bấm vào tự đọc, hiện đủ nhóm (Máy, Windows, CPU, RAM, Ổ cứng, Phân vùng, Card màn hình, Pin), mức chung hợp lý với máy
 - [ ] "Sao chép báo cáo" → dán vào Fiine ra đúng báo cáo (tiếng Việt có dấu, đầu dòng gạch)
