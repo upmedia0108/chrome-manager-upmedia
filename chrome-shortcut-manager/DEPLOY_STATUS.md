@@ -13,6 +13,7 @@
 | 12/12/2026 | **v1.11.10** | `5664a68` | v1.11.10 | Máy công ty | Sếp | Đạt — phiếu 1 (chỉ đổi tài liệu, mã app như v1.11.9) |
 | 12/12/2026 | **v2.0.17** | `dd79bbd` | v2.0.17 | Máy chủ | Sếp | Đạt — đã cài và nghiệm thu bản UP Core PM 2.0 |
 | 12/12/2026 | **v2.1.18** | `e46555c` | v2.1.18 | Máy chủ | Sếp | Đạt — phiếu ucp-2a (lõi + mô-đun): mở app đủ thẻ, mở Chrome, khóa bằng mã, Social còn sau khi mở lại, xuất Excel |
+| 12/12/2026 | **v2.2.19** | `3b57360` | v2.2.19 | Máy chủ | Sếp | Đạt — phiếu ucp-3 (mô-đun Hạn mức hsa): nút Hạn mức hsa hiện ở máy chủ, bảng đọc đủ dòng, "Mở bảng hsa" mở lại bảng ở rìa màn hình |
 
 ## Hạng mục cần nghiệm thu trên Windows thật (bản v1.8.50 → v1.8.56)
 
