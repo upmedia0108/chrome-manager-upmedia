@@ -70,8 +70,8 @@ test('mo_chrome: profile chạy ngầm không có cửa sổ → mở cửa sổ
 });
 
 test('mo_chrome: trùng nhiều → không mở, trả danh sách; không có → báo lỗi', async () => {
-  const r = await call('mo_chrome', { ten: 'thanh' });
-  assert.match(r.text, /Có 3 Chrome khớp "thanh"\. Chưa mở cái nào/);
+  const r = await call('mo_chrome', { ten: 'minh' });
+  assert.match(r.text, /Có 2 Chrome khớp "minh"\. Chưa mở cái nào/);
   assert.doesNotMatch(r.text, /chạy khô/);
   const nf = await call('mo_chrome', { ten: 'abc xyz' });
   assert.strictEqual(nf.isError, true);
@@ -123,7 +123,7 @@ test('khóa: Chrome đang khóa không mở được, không lộ email / ghi ch
   const fxL = makeFixture(); writeLocks(fxL);
   const callL = await startClient(fxL);
   try {
-    const list = await callL('tim_chrome', { tu_khoa: 'thanh' });
+    const list = await callL('tim_chrome', { tu_khoa: 'minh' });
     assert.match(list.text, /"khoa": "khóa riêng"/);
     assert.match(list.text, /"khoa": "khóa theo nhóm \\"Khách hàng\\""/);
     assert.doesNotMatch(list.text, /246810|135790|w1234|hash|salt/);

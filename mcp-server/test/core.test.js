@@ -53,12 +53,12 @@ test('resolveProfile: khớp đúng tên ưu tiên hơn khớp một phần', ()
 });
 
 test('resolveProfile: trùng nhiều thì trả danh sách, không đoán', () => {
-  const r = core.resolveProfile(P, 'thanh');
+  const r = core.resolveProfile(P, 'minh');
   assert.strictEqual(r.status, 'ambiguous');
-  assert.deepStrictEqual(r.matches.map(p => p.dir).sort(), ['Profile 11', 'Profile 12', 'Profile 14']);
+  assert.deepStrictEqual(r.matches.map(p => p.dir).sort(), ['Profile 11', 'Profile 12']);
   assert.strictEqual(core.resolveProfile(P, 'seeding').status, 'ambiguous');
-  // "an" không được khớp lung tung vào giữa từ ("Thanh")
-  assert.notStrictEqual(core.resolveProfile(P, 'an').status, 'ambiguous');
+  // "inh" không được khớp lung tung vào giữa từ ("Minh")
+  assert.notStrictEqual(core.resolveProfile(P, 'inh').status, 'ambiguous');
 });
 
 test('resolveProfile: không có / để trống', () => {
@@ -79,8 +79,8 @@ test('resolveGroup: nhóm cha, danh mục con, nhóm + danh mục con', () => {
 test('searchProfiles: từ khóa + lọc nhóm', () => {
   assert.strictEqual(core.searchProfiles(P, {}).length, 13);
   assert.strictEqual(core.searchProfiles(P, { query: 'seeding' }).length, 9);
-  assert.strictEqual(core.searchProfiles(P, { query: 'thanh', group: 'Nhân sự UP' }).length, 1);
-  assert.strictEqual(core.searchProfiles(P, { query: 'gmail' }).length, 1);
+  assert.strictEqual(core.searchProfiles(P, { query: 'mau', group: 'Nhân sự UP' }).length, 1);
+  assert.strictEqual(core.searchProfiles(P, { query: 'example' }).length, 1);
 });
 
 test('normalizeUrl: chỉ nhận http/https, tự thêm https://, không thể chèn tham số Chrome', () => {
