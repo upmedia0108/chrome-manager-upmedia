@@ -7,6 +7,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const { psQuote, runScript } = require('./extAutomation');
 
 const STATUS = { INSTALLED: 'da-cai', MANUAL: 'can-lam-tay', ERROR: 'loi' };
@@ -94,6 +95,35 @@ function findUnpackedInstall(settingsObj, folder) {
   return null;
 }
 
+// ── Mã tiện ích (thuật toán của Chrome, đã đối chiếu Chrome 158) ──
+// Mã = 32 ký tự hex đầu của SHA-256, đổi 0-f thành a-p.
+function hashToId(buf) {
+  const hex = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 32);
+  return hex.replace(/[0-9a-f]/g, c => String.fromCharCode('a'.charCodeAt(0) + parseInt(c, 16)));
+}
+// Tiện ích giải nén: SHA-256 trên đường dẫn tuyệt đối dạng UTF-16LE, ký tự ổ đĩa viết HOA
+function unpackedExtensionId(folder) {
+  let p = String(folder || '').replace(/\//g, '\\');
+  if (p.length > 3) p = p.replace(/\\+$/, '');
+  p = p.replace(/^[a-z]:/, m => m.toUpperCase());
+  return hashToId(Buffer.from(p, 'utf16le'));
+}
+// Manifest có key: SHA-256 trên byte giải base64 của key
+function extensionIdFromKey(keyBase64) {
+  const k = String(keyBase64 || '').replace(/\s+/g, '');
+  if (!k) return '';
+  const buf = Buffer.from(k, 'base64');
+  return buf.length ? hashToId(buf) : '';
+}
+// Mã của gói: đã lưu (extId) thì dùng; không thì tính lại (key trong manifest của thư mục gói, nếu không thì theo đường dẫn)
+function packageExtId(pkg, fsi = fs) {
+  if (!pkg) return '';
+  if (/^[a-p]{32}$/.test(pkg.extId || '')) return pkg.extId;
+  const j = pkg.folder ? readJsonFile(path.join(pkg.folder, 'manifest.json'), fsi) : null;
+  const byKey = j && typeof j.key === 'string' ? extensionIdFromKey(j.key) : '';
+  return byKey || unpackedExtensionId(pkg.folder);
+}
+
 // ── Danh sách gói (cấu hình) — hàm thuần, trả bản sao ─────
 function makeRecord(info, slug, folder, now, existing) {
   return {
@@ -104,6 +134,7 @@ function makeRecord(info, slug, folder, now, existing) {
     permissions: info.permissions || [],
     hostPermissions: info.hostPermissions || [],
     hasKey: !!info.hasKey,
+    extId: info.extId || (existing && existing.extId) || '',
     importedAt: existing ? existing.importedAt : now,
     updatedAt: now,
     profiles: existing && existing.profiles ? existing.profiles : {},
@@ -249,7 +280,8 @@ async function importPackage(source, opts = {}) {
       if (!again.ok) { rmQuiet(stage); return { ok: false, errors: again.errors }; }
       const replaced = fs.existsSync(target);
       swapIn(stage, target);
-      return { ok: true, errors: [], slug, name: info.name, version: info.version, folder: target,
+      const extId = packageExtId({ folder: target });
+      return { ok: true, errors: [], slug, name: info.name, version: info.version, folder: target, extId,
         permissions: info.permissions, hostPermissions: info.hostPermissions, hasKey: info.hasKey, replaced };
     } catch (e) {
       rmQuiet(stage);
@@ -261,7 +293,7 @@ async function importPackage(source, opts = {}) {
 }
 
 module.exports = {
-  STATUS, slugify, validateManifest, findUnpackedInstall, normFolder,
+  STATUS, unpackedExtensionId, extensionIdFromKey, packageExtId, slugify, validateManifest, findUnpackedInstall, normFolder,
   makeRecord, upsertPackage, setProfileStatus, removeProfileStatus, listInstalledDirs, canDeletePackage,
   readMergedSettings, detectInstalled, findManifestRoot, readPackageFolder, importPackage, extractZip,
 };

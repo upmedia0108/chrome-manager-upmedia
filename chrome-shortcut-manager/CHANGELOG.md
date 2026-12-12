@@ -2,6 +2,13 @@
 
 Tất cả thay đổi theo từng phiên bản.
 
+## v1.11.14
+- **Gói tiện ích thử nghiệm: nhận diện theo mã tiện ích, xử lý bản trùng tên** (phiếu 4c).
+  - Lỗi 1.11.13: Chrome đã có bản cũ cùng tên (giải nén từ thư mục khác) thì tìm theo tên ra 2 thẻ, cả cài, tải lại, gỡ đều báo cần làm tay. Nay mã tiện ích giải nén được tính như Chrome (SHA-256 của đường dẫn UTF-16LE, ổ đĩa viết hoa; có `key` thì theo key) và lưu `extId` trong bản ghi gói.
+  - Cài / tải lại / gỡ mở trang chi tiết `chrome://extensions/?id=<mã>`; cài mà đã có mặt thì báo `da-co-san` (kèm phiên bản đang chạy); gỡ chỉ bấm đúng tiện ích theo mã. Kết quả kèm `version`, `versionMatch`.
+  - Sau cài / tải lại, app quét các bản trùng tên (mã khác mã của gói) và ghi vào cột "Bản trùng tên". Nút "Gỡ bản cũ trùng tên" (thao tác `remove-dups`) chỉ gỡ khi tên đúng bằng tên gói và là tiện ích giải nén; không bao giờ gỡ mã của gói.
+  - Đóng êm Chrome do app mở chờ tối đa 30 giây, quá hạn chỉ ghi chú. Hộp xác nhận và bảng tiến độ tự cuộn vào tầm nhìn.
+
 ## v1.11.13
 - **Gói tiện ích thử nghiệm: cài, tải lại, gỡ tiện ích nhà phát triển cho nhóm Chrome đang lọc** (phiếu 4b).
   - Menu "Chức năng" → "Gói tiện ích thử nghiệm". Nhập gói từ thư mục hoặc file .zip (giải nén bằng PowerShell Expand-Archive), kiểm `manifest.json` (name, version, manifest_version 2 hoặc 3), lưu vào `%LOCALAPPDATA%\UP Media\Chrome Manager\goi-tien-ich\<slug>\`. Cập nhật gói ghi đè cùng thư mục (giữ mã tiện ích; tên gói phải trùng).
