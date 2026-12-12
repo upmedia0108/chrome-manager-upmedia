@@ -1,6 +1,6 @@
-# Cổng MCP — Chrome Manager by UP Media
+# Cổng MCP — UP Core PM (tên cũ Chrome Manager by UP Media)
 
-Cho Claude (app Claude trên máy Windows) **tìm và mở đúng Chrome profile theo tên** đã đặt trong Chrome Manager by UP Media.
+Cho Claude (app Claude trên máy Windows) **tìm và mở đúng Chrome profile theo tên** đã đặt trong UP Core PM.
 Gõ cho Claude: *"Mở Chrome Đặng Thị Mẫu"*, *"Mở facebook.com trong Chrome Seeding FB 01"*, *"Mở cả nhóm FB"*.
 
 ## A. Cài đặt (làm 1 lần trên mỗi máy)

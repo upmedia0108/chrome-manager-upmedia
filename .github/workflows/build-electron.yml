@@ -73,6 +73,6 @@ jobs:
         run: |
           $ver = "${{ steps.ver.outputs.version }}"
           $time = (Get-Date).ToUniversalTime().AddHours(7).ToString("dd/MM/yyyy HH:mm")
-          $msg = "BUILD THANH CONG`n`nChrome Manager by UP Media`nPhien ban: v$ver`n`nApp se tu cap nhat tren may da cai.`n`n$time (GMT+7)"
+          $msg = "BUILD THANH CONG`n`nUP Core PM`nPhien ban: v$ver`n`nApp se tu cap nhat tren may da cai.`n`n$time (GMT+7)"
           $uri = "https://api.telegram.org/bot$($env:TELEGRAM_BOT_TOKEN)/sendMessage"
           Invoke-RestMethod -Uri $uri -Method Post -Body @{ chat_id = $env:TELEGRAM_CHAT_ID; text = $msg }

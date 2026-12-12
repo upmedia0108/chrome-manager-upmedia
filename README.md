@@ -1,4 +1,6 @@
-# Chrome Manager by UP Media
+# UP Core PM (up-core-pm, ucp)
+
+Tên cũ: Chrome Manager by UP Media. Kho cũ upmedia0108/chrome-manager-upmedia đã chuyển sang UP-Media-Agency/up-core-pm (12/12/2026).
 
 Phần mềm desktop Windows (Electron) quản lý nhiều Chrome profile: tạo shortcut, phân nhóm, ghim, kiểm tra đăng nhập mạng xã hội, quản lý tiện ích, xuất/nhập Excel, tối ưu dung lượng.
 

@@ -1,4 +1,4 @@
-BÀN GIAO SANG PHIÊN VER 2 — Chrome Manager by UP Media
+BÀN GIAO SANG PHIÊN VER 2 — UP Core PM (tên cũ Chrome Manager by UP Media; kho UP-Media-Agency/up-core-pm)
 Đọc file này + `CLAUDE.md` (đặc biệt Mục 13) + `CHANGELOG.md` là nắm được toàn bộ trạng thái. LUÔN đọc nhánh `main` mới nhất, KHÔNG dùng link pin theo commit hash cũ. Version tại thời điểm bàn giao: v1.8.54.
 
 0.A. PHIÊN NÂNG CẤP UI/UX & TIỆN ÍCH (v1.8.50 → v1.8.54) — MỚI NHẤT

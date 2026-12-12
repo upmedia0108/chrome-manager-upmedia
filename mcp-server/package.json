@@ -2,7 +2,7 @@
   "name": "chrome-manager-upmedia-mcp",
   "version": "1.3.0",
   "private": true,
-  "description": "Cổng MCP cho Claude Desktop: tìm và mở Chrome profile theo tên trong Chrome Manager by UP Media",
+  "description": "Cổng MCP cho Claude Desktop: tìm và mở Chrome profile theo tên trong UP Core PM",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",

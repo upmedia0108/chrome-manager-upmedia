@@ -1,7 +1,7 @@
 @AGENTS.md
 
 # Phần riêng của Claude
-- Đầu phiên: làm Git trong bản `chrome-manager-upmedia`. `git fetch`, so `git log origin/main` với các PR đã gộp; thấy commit không qua PR thì báo Sếp ngay kèm mã commit. Đọc phiếu đang mở (`gh issue list -R upmedia0108/chrome-manager-phieu`), `git log` 10 dòng, PR đang mở; phiếu nào dừng dở (hạn mức Codex, đang chờ Sếp) thì làm tiếp hoặc báo Sếp.
+- Đầu phiên: làm Git trong bản `chrome-manager-upmedia`. `git fetch`, so `git log origin/main` với các PR đã gộp; thấy commit không qua PR thì báo Sếp ngay kèm mã commit. Đọc phiếu đang mở (`gh issue list -R UP-Media-Agency/up-core-pm-phieu`), `git log` 10 dòng, PR đang mở; phiếu nào dừng dở (hạn mức Codex, đang chờ Sếp) thì làm tiếp hoặc báo Sếp.
 - Viết phiếu đủ để Codex không phải hỏi lại: file sẽ sửa, tiêu chí kiểm đo được, dữ liệu thử, có bước nghiệm thu trên máy thật hay không, PR có build hay không.
 - Gọi Codex, vòng sửa, Codex hết hạn mức: theo luật chung mục 3 (chi tiết ở `~/.claude/skills/skl-chuyen-antigravity/references/dieu-phoi.md` khi máy có skill). Codex làm trong bản `chrome-manager-upmedia-codex`.
 - Dùng trợ lý con đúng việc: `tro-ly-sonnet` đọc diff dài, chạy kiểm, soát khóa; `tro-ly-haiku` tìm file, đếm, đọc log ngắn; Opus giữ phần chấm và quyết.
@@ -15,7 +15,7 @@
 > Tài liệu này dành cho các phiên Claude Code / dev mới để hiểu toàn bộ lịch sử, kiến trúc, vấn đề đã giải quyết và định hướng phát triển của phần mềm này.
 > Cập nhật lần cuối: **v1.11.0** (khóa mở Chrome bằng mã + cảnh báo khi mở + phát hiện sửa file — **Mục 20**). Trước đó **v1.10.6** (sửa nhận diện Chrome đang mở theo từng profile + nhảy đúng cửa sổ — Mục 19). Trước đó **v1.10.0** (định vị Chrome đang mở + đồng bộ tên lên Chrome — Mục 17). Trước đó v1.9.4 (sửa bộ lọc "Chưa đặt tên" — Mục 16), v1.9.0 (repo riêng + ghim profile + box so sánh quét + Basic/Pro + chống mở trùng bền trên Win 11 24H2) — Mục 15.
 > **Cổng MCP cho Claude Desktop** (Claude tìm & mở Chrome theo tên): thư mục `mcp-server/` — Mục 18 + `mcp-server/README.md`.
-> **Repo riêng (mới):** `github.com/upmedia0108/chrome-manager-upmedia` — tách khỏi monorepo `UP-Media` cũ. Nhánh phát hành vẫn là `main`.
+> **Repo hiện tại:** `github.com/UP-Media-Agency/up-core-pm` (tên app: **UP Core PM**, v2.0.0 — Mục 23; trước đó `upmedia0108/chrome-manager-upmedia`). Nhánh phát hành vẫn là `main`.
 
 ---
 
@@ -52,11 +52,11 @@
 
 ## 1. TỔNG QUAN SẢN PHẨM
 
-**Chrome Manager by UP Media** là một ứng dụng desktop Windows (Electron v28) dành cho đội ngũ UP Media Agency — công ty chuyên dịch vụ truyền thông thương hiệu.
+**UP Core PM** (tên cũ Chrome Manager by UP Media) là một ứng dụng desktop Windows (Electron v28) dành cho đội ngũ UP Media Agency — công ty chuyên dịch vụ truyền thông thương hiệu.
 
 **Mục đích cốt lõi:** Quản lý hàng chục đến hàng trăm Chrome profile trên cùng một máy Windows. Mỗi profile là một "tài khoản" riêng biệt — thường dùng cho seeding, quảng cáo (Ads/BM), hoặc khách hàng.
 
-**Repository:** `github.com/upmedia0108/UP-Media`
+**Repository:** `github.com/UP-Media-Agency/up-core-pm`
 **Thư mục app:** `chrome-shortcut-manager/`
 **CI/CD:** GitHub Actions → Windows build → GitHub Release → Telegram notification
 
@@ -882,3 +882,17 @@ Ctrl+F tìm kiếm · Ctrl+N thêm Chrome · Ctrl+O đổi kiểu hiển thị �
 - Cập nhật v1.11.16 (phiếu 4e): thao tác `click-icon` nhận `clicks` (mặc định 2, 1–10), `intervalMs` (mặc định 10000, 3000–120000) và `keepOpen`. Giao diện chỉ chọn các Chrome đang lọc có trạng thái `da-cai`, chạy lần lượt, ETA mặc định 35 giây/Chrome.
 - Script mở chi tiết theo mã để xác nhận tiện ích có mặt và bật nút ghim theo nhãn `Pin to toolbar` / `Ghim vào thanh công cụ`, rồi mở tab mới. Trên thanh công cụ phải có đúng một `ToolbarActionView` có Name bằng tên tiện ích; mỗi lần bấm lấy tâm, kiểm `AutomationElement.FromPoint` khớp lại ClassName + Name rồi mới `SetCursorPos` + `mouse_event`. Không gọi `InvokePattern` trên biểu tượng, không thao tác trong popup.
 - Sau mỗi lần bấm chờ 2 giây và ghi `{ at, popupOpen }`; chỉ dò Document/Pane có tên trong các cửa sổ cấp cao cùng ProcessId, lỗi đọc ghi `null`. Giữa các lần bấm giữ đúng khoảng cách yêu cầu. Sau lần cuối chờ 3 giây; Chrome do app mở được đóng êm nếu `keepOpen=false`, Chrome mở sẵn giữ nguyên. Các bước mới: `ghim-bieu-tuong`, `bam-lan-N`, `cho`; kết quả bước `bam-bieu-tuong`. Luồng `install`, `reload`, `remove`, `remove-dups` không đổi.
+
+## 23. Đổi tên thành UP Core PM (v2.0.0, 12/12/2026)
+
+> Phiếu ucp-1. Bản cầu nối: máy đang chạy 1.11.x tự lên 2.0.0, từ đó cập nhật từ kho mới.
+
+- Tên hiển thị mới: **UP Core PM** (up-core-pm, ucp). Tên cũ: Chrome Manager by UP Media. Đổi ở tiêu đề cửa sổ, `index.html`, `build.productName`, câu hướng dẫn trong `locks.js`, cổng MCP (`display_name`, lời hướng dẫn, mô tả công cụ), tin Telegram.
+- Kho mới: `github.com/UP-Media-Agency/up-core-pm` (`build.publish`, `repository.url`). Kho phiếu mới: `UP-Media-Agency/up-core-pm-phieu`.
+- GIỮ NGUYÊN, không đổi:
+  - `name` của `package.json` (`chrome-manager-upmedia`): thư mục dữ liệu `%APPDATA%\chrome-manager-upmedia` lấy theo trường này, công cụ khác đọc thư mục đó.
+  - `build.appId` (`com.upmedia.chromemanager`): đổi sẽ coi là app khác, mất cập nhật tại chỗ.
+  - `build.executableName` (`Chrome Manager by UP Media`): giữ tên tệp chạy và thư mục cài cũ để mục tự khởi động và biểu tượng ghim không hỏng.
+  - `name` trong `manifest.json` của cổng MCP, và `APP_DIR_NAMES` trong `mcp-server/server/core.js`.
+  - Đường dẫn dữ liệu `UP Media\Chrome Manager` (khóa dự phòng, gói tiện ích) và khóa registry `HKCU\Software\UP Media\Chrome Manager`.
+- GitHub chuyển hướng đường cũ (releases.atom, `latest.yml` ra 200) nên bản 1.11.x vẫn tự cập nhật. KHÔNG được tạo lại kho `upmedia0108/chrome-manager-upmedia`: tạo lại sẽ cắt chuyển hướng và các máy cũ ngừng cập nhật.

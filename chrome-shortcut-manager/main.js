@@ -178,7 +178,7 @@ function createWindow() {
     height: 800,
     minWidth: 960,
     minHeight: 640,
-    title: 'Chrome Manager by UP Media',
+    title: 'UP Core PM',
     icon: path.join(__dirname, 'assets', 'icon.ico'),
     autoHideMenuBar: true,   // Ẩn thanh menu (vẫn giữ phím Sao chép/Dán)
     webPreferences: {
