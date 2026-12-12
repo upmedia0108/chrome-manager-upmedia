@@ -2,6 +2,10 @@
 
 Tất cả thay đổi theo từng phiên bản.
 
+## v2.1.0
+- Tổ chức lại bên trong thành lõi và mô-đun (chuẩn bị dịch vụ nền). Cách dùng không đổi. Kết quả quét mạng xã hội, dung lượng bộ nhớ đệm, số lần mở chuyển sang kho trạng thái của app.
+  - Kỹ thuật (phiếu ucp-2a): `main.js` chỉ còn vòng đời app, cửa sổ, menu, tự nâng quyền, tự cập nhật, khởi tạo lõi; lõi ở `core/` (vai trò máy, nhật ký, kho trạng thái, nạp mô-đun, kênh lõi); 76 kênh IPC quản lý Chrome chuyển nguyên văn sang `modules/chrome/`. Tên, tham số, giá trị trả về của 85 kênh cũ không đổi; thêm 3 kênh lõi `core-trang-thai-mo-dun`, `kho-doc`, `kho-ghi`. Chi tiết: `tài-liệu/KIEN-TRUC.md`.
+
 ## v2.0.0
 - Đổi tên thành UP Core PM. Kho cập nhật mới: UP-Media-Agency/up-core-pm. Dữ liệu, hồ sơ Chrome, nhóm, khóa giữ nguyên.
 

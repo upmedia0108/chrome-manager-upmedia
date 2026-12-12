@@ -1,6 +1,6 @@
 {
   "name": "chrome-manager-upmedia",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "UP Core PM (UP Media) — Quản lý Chrome profile và tạo shortcut Desktop cho Windows",
   "repository": {
     "type": "git",
@@ -60,6 +60,8 @@
       "preload.js",
       "renderer/**/*",
       "src/**/*",
+      "core/**/*",
+      "modules/**/*",
       "assets/**/*",
       "node_modules/sql.js/**/*",
       "node_modules/xlsx/**/*",

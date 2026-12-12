@@ -2,7 +2,7 @@
 
 App desktop Windows (Electron) quản lý hàng chục–trăm Chrome profile trên 1 máy: tạo shortcut, phân nhóm, kiểm tra đăng nhập mạng xã hội, quản lý tiện ích, xuất/nhập cấu hình và nhiều hơn nữa.
 
-> Phiên bản hiện tại: **v2.0.0** — xem `CHANGELOG.md` để biết lịch sử đầy đủ.
+> Phiên bản hiện tại: **v2.1.0** — xem `CHANGELOG.md` để biết lịch sử đầy đủ.
 > Repo: `github.com/UP-Media-Agency/up-core-pm` (kho cũ `upmedia0108/chrome-manager-upmedia` đã chuyển sang đây, 12/12/2026).
 
 ## Tính năng chính
