@@ -14,6 +14,11 @@ let lastScan = { machineCount: 0, missing: [] }; // kết quả so sánh "Chrome
 
 // ── Changelog — lịch sử phiên bản (mới nhất lên đầu) ──────
 const CHANGELOG = [
+  { v: '1.11.14', items: [
+    'Gói tiện ích thử nghiệm: sửa lỗi báo "cần làm tay" khi Chrome đã có sẵn bản cũ cùng tên. App nay nhận diện tiện ích theo MÃ (tính từ thư mục gói hoặc key), không theo tên: cài lại báo "Đã có sẵn", tải lại và gỡ đúng bản của gói',
+    'Bảng trạng thái có cột "Bản trùng tên"; nút "Gỡ bản cũ trùng tên" chỉ gỡ tiện ích giải nén cùng tên nằm ở thư mục khác thư mục gói, bản của gói giữ nguyên',
+    'Chờ Chrome thoát lâu hơn (30 giây) khi đóng Chrome do app mở; quá hạn chỉ là ghi chú. Hộp xác nhận và bảng tiến độ tự cuộn vào tầm nhìn',
+  ] },
   { v: '1.11.13', items: [
     'Gói tiện ích thử nghiệm: menu "Chức năng" → "Gói tiện ích thử nghiệm". Nhập gói tiện ích nhà phát triển gửi (thư mục hoặc file .zip), rồi cài, tải lại bản mới, gỡ cho nhóm Chrome đang lọc. App tự thao tác trên trang Tiện ích của từng Chrome, lần lượt từng cái',
     'Trước khi chạy có hộp xác nhận nêu số Chrome và quyền tiện ích xin. Trong lúc chạy không dùng chuột và bàn phím. Chrome đang khóa bị bỏ qua; Chrome nào không tự làm được thì có hướng dẫn làm tay và nút chép đường dẫn thư mục gói',

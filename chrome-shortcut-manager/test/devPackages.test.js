@@ -172,7 +172,7 @@ test('psQuote: nhân đôi nháy đơn (kể cả nháy cong), giữ nguyên nh�
 test('buildAutomationScript: tên và đường dẫn có \', ", `, $ chỉ nằm trong chuỗi nháy đơn đã thoát', () => {
   const evil = "x'; Remove-Item C:\\ -Recurse; '\"`$(calc)";
   const folder = "C:\\a'b\\\"c`d$e";
-  const s = ea.buildAutomationScript({ action: 'install', hwnd: '12345', folder, extName: evil });
+  const s = ea.buildAutomationScript({ action: 'install', hwnd: '12345', folder, extName: evil, extId: ID_A });
   const lines = s.split('\n');
   assert.ok(lines.includes('$extName = ' + ea.psQuote(evil)));
   assert.ok(lines.includes('$folder = ' + ea.psQuote(folder)));
@@ -184,10 +184,10 @@ test('buildAutomationScript: tên và đường dẫn có \', ", `, $ chỉ nằ
 });
 test('buildAutomationScript: từ chối thao tác lạ, hwnd không phải số, thiếu tên hoặc thư mục', () => {
   assert.throws(() => ea.buildAutomationScript({ action: 'format', hwnd: '1', extName: 'x' }));
-  assert.throws(() => ea.buildAutomationScript({ action: 'reload', hwnd: '1; calc', extName: 'x' }));
-  assert.throws(() => ea.buildAutomationScript({ action: 'reload', hwnd: '0', extName: 'x' }));
-  assert.throws(() => ea.buildAutomationScript({ action: 'install', hwnd: '1', extName: 'x', folder: '' }));
-  assert.throws(() => ea.buildAutomationScript({ action: 'remove', hwnd: '1', extName: ' ' }));
+  assert.throws(() => ea.buildAutomationScript({ action: 'reload', hwnd: '1; calc', extName: 'x', extId: ID_A }));
+  assert.throws(() => ea.buildAutomationScript({ action: 'reload', hwnd: '0', extName: 'x', extId: ID_A }));
+  assert.throws(() => ea.buildAutomationScript({ action: 'install', hwnd: '1', extName: 'x', extId: ID_A, folder: '' }));
+  assert.throws(() => ea.buildAutomationScript({ action: 'remove', hwnd: '1', extName: ' ', extId: ID_A }));
   assert.doesNotThrow(() => ea.buildAutomationScript({ action: 'close', hwnd: '77' }));
 });
 
@@ -269,8 +269,138 @@ test('pickProfileWindow: relaunch có user-data-dir có dấu cách / dạng h�
   assert.strictEqual(ea.pickProfileWindow([w('c --user-data-dir "D:\\a b\\User Data"')], 'Profile 1', null, DEF), null);
 });
 test('buildAutomationScript: chứa hàm Get-UdArg và Check-Profile dùng nó', () => {
-  const s = ea.buildAutomationScript({ action: 'install', hwnd: '1', folder: 'C:\\a', extName: 'x', userDataDir: 'D:\\a b\\ud', defaultUserDataDir: DEF });
+  const s = ea.buildAutomationScript({ action: 'install', hwnd: '1', folder: 'C:\\a', extName: 'x', extId: ID_A, userDataDir: 'D:\\a b\\ud', defaultUserDataDir: DEF });
   assert.ok(s.includes('function Get-UdArg('));
   assert.ok(s.includes('$a = Get-UdArg $cmd'));
   assert.ok(!s.includes('(?:"([^"]+)"|(\\S+))'));      // regex cũ đã bỏ
+});
+
+// ── Phiếu 4c: nhận diện theo mã tiện ích ──────────────────
+test('unpackedExtensionId: khớp mã Chrome thật đã đo, ổ đĩa viết thường cho cùng kết quả', () => {
+  assert.strictEqual(dp.unpackedExtensionId('C:\\t\\goi-tien-ich\\up-thu'), 'gbokiipoalpaohplgpnnhhklieimfecl');
+  assert.strictEqual(dp.unpackedExtensionId('c:\\t\\goi-tien-ich\\up-thu'), 'gbokiipoalpaohplgpnnhhklieimfecl');
+  assert.strictEqual(dp.unpackedExtensionId('c:/t/goi-tien-ich/up-thu/'), 'gbokiipoalpaohplgpnnhhklieimfecl');
+  assert.strictEqual(dp.unpackedExtensionId('D:\\Du lieu\\goi a'), 'ekkpaciflanmdoafbngfgjhhomnkfbil');
+});
+test('extensionIdFromKey: SHA-256 trên byte giải base64 của key, đổi 0-f thành a-p', () => {
+  const crypto = require('crypto');
+  const der = crypto.randomBytes(162);
+  const key = der.toString('base64');
+  const want = crypto.createHash('sha256').update(der).digest('hex').slice(0, 32).replace(/[0-9a-f]/g, c => 'abcdefghijklmnop'['0123456789abcdef'.indexOf(c)]);
+  assert.strictEqual(dp.extensionIdFromKey(key), want);
+  assert.strictEqual(dp.extensionIdFromKey(key.replace(/(.{20})/g, '$1\n')), want);   // key xuống dòng vẫn đúng
+  assert.match(want, /^[a-p]{32}$/);
+  assert.strictEqual(dp.extensionIdFromKey(''), '');
+});
+test('packageExtId: dùng extId đã lưu; thiếu thì tính theo key trong manifest, không có key thì theo thư mục', () => {
+  const crypto = require('crypto');
+  assert.strictEqual(dp.packageExtId({ extId: ID_B, folder: 'C:\\x' }), ID_B);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'upm-test-id-'));
+  try {
+    assert.strictEqual(dp.packageExtId({ folder: dir }), dp.unpackedExtensionId(dir));
+    const key = crypto.randomBytes(100).toString('base64');
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ name: 'X', version: '1', manifest_version: 3, key }));
+    assert.strictEqual(dp.packageExtId({ folder: dir }), dp.extensionIdFromKey(key));
+    assert.strictEqual(dp.packageExtId({ extId: 'sai', folder: dir }), dp.extensionIdFromKey(key));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+test('importPackage: kết quả và makeRecord mang extId của thư mục gói', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'upm-test-eid-'));
+  try {
+    const src = path.join(root, 'n'); writePkg(src, 'Gói Mã', '1.0.0');
+    const r = await dp.importPackage(src, { baseDir: path.join(root, 'goi') });
+    assert.strictEqual(r.extId, dp.unpackedExtensionId(r.folder));
+    assert.strictEqual(dp.makeRecord(r, r.slug, r.folder, 'T', null).extId, r.extId);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+test('buildAutomationScript: mã tiện ích sai dạng bị từ chối, mã hợp lệ vào script bằng psQuote', () => {
+  for (const bad of ['', 'abc', 'A'.repeat(32), 'q'.repeat(32), ID_A + "'; calc; '"]) {
+    assert.throws(() => ea.buildAutomationScript({ action: 'reload', hwnd: '1', extName: 'x', extId: bad }), undefined, bad);
+  }
+  const s = ea.buildAutomationScript({ action: 'reload', hwnd: '1', extName: 'x', extId: ID_A, expectVersion: "1.2'3" });
+  const lines = s.split('\n');
+  assert.ok(lines.includes('$extId = ' + ea.psQuote(ID_A)));
+  assert.ok(lines.includes('$expectVersion = ' + ea.psQuote("1.2'3")));
+  assert.ok(lines.some(l => l.startsWith('$verLabels = @(') && l.includes("'Phiên bản'") && l.includes("'Version'")));
+});
+test('buildAutomationScript: có Open-Detail (?id=<mã>) và Check-Profile chạy trước switch', () => {
+  const s = ea.buildAutomationScript({ action: 'install', hwnd: '1', folder: 'C:\\a', extName: 'x', extId: ID_A });
+  assert.ok(s.includes('function Open-Detail('));
+  assert.ok(s.includes("'chrome://extensions/?id=' + $id"));
+  assert.ok(s.includes("'closeButton'"));
+  assert.ok(s.includes('Open-Detail $w $extId'));
+  assert.ok(!s.includes('Search-Ext $w $extName\n  $n = (Visible-List'));           // không còn đếm thẻ theo tên để kiểm cài
+  const lines = s.split('\n');
+  const iCheck = lines.indexOf('  Check-Profile $win');
+  const iSwitch = lines.findIndex(l => l.startsWith('  switch ($action)'));
+  assert.ok(iCheck > 0 && iSwitch > iCheck);
+  assert.ok(lines.some(l => l.includes("'remove-dups' { Do-RemoveDups $win }")));
+});
+test('buildAutomationScript: remove-dups không nhận mã của gói, mã sai dạng hay danh sách rỗng', () => {
+  const base = { action: 'remove-dups', hwnd: '1', extName: 'x', extId: ID_A };
+  assert.throws(() => ea.buildAutomationScript({ ...base, dupIds: [ID_A] }));
+  assert.throws(() => ea.buildAutomationScript({ ...base, dupIds: [ID_B, 'abc'] }));
+  assert.throws(() => ea.buildAutomationScript({ ...base, dupIds: [] }));
+  const s = ea.buildAutomationScript({ ...base, dupIds: [ID_B] });
+  assert.ok(s.split('\n').includes('$dupIds = @(' + ea.psQuote(ID_B) + ')'));
+  assert.ok(s.includes('function Do-RemoveDups('));
+  assert.ok(s.includes("':khac-ten'") && s.includes("':khong-phai-giai-nen'"));
+});
+test('parseResultLine: đọc thêm version, versionMatch, dupIds (lọc mã sai), removed, skipped', () => {
+  const line = JSON.stringify({ ok: true, step: 'cai', verified: true, note: '', version: '1.2.1', versionMatch: true,
+    dupIds: [ID_B, 'rac'], removed: ID_A, skipped: ['x:khac-ten'] });
+  const r = ea.parseResultLine(line);
+  assert.strictEqual(r.version, '1.2.1');
+  assert.strictEqual(r.versionMatch, true);
+  assert.deepStrictEqual(r.dupIds, [ID_B]);
+  assert.deepStrictEqual(r.removed, [ID_A]);
+  assert.deepStrictEqual(r.skipped, ['x:khac-ten']);
+  assert.strictEqual(ea.parseResultLine('{"ok":true}').version, undefined);
+});
+
+// ── Quét bản trùng tên trên trang danh sách ───────────────
+test('extractIdsFromTexts: "ID: <mã>", "<mã>", "Mã: <mã>" nhận; chuỗi dài, mã ở giữa, chữ hoa không nhận', () => {
+  const X = 'hdodbepafkabaddbldahhigniibpikop';
+  const names = [
+    'ID: ' + X, X, 'Mã: ' + ID_B, 'ID: ' + X,                       // trùng chỉ lấy 1 lần
+    'ID ' + ID_A.replace(/a/g, 'c'),                                // sau khoảng trắng
+    'ID: ' + X + ' (chi tiết)',                                     // mã ở giữa/không ở cuối
+    'x'.repeat(60) + ' ID: ' + 'd'.repeat(32),                      // dài hơn 80
+    'ID: ' + X.toUpperCase(),                                       // chữ hoa
+    'ID:' + 'e'.repeat(33),                                         // 33 ký tự dính liền (không có ranh giới)
+    'Tên tiện ích', '', null,
+  ];
+  assert.deepStrictEqual(ea.extractIdsFromTexts(names), [X, ID_B, 'c'.repeat(32)]);
+  assert.deepStrictEqual(ea.extractIdsFromTexts('không phải mảng'), []);
+});
+test('buildAutomationScript: Scan-Dups dùng cùng regex, ghi scanNote khi không đọc được mã, Open-Ext chờ closeButton vắng', () => {
+  const s = ea.buildAutomationScript({ action: 'install', hwnd: '1', folder: 'C:\\a', extName: 'x', extId: ID_A });
+  assert.ok(s.includes("-cmatch '(?:^|[\\s:])([a-p]{32})$'"));
+  assert.ok(s.includes("'khong doc duoc ma tren trang danh sach'"));
+  assert.ok(s.includes("-not $last.Contains('?id=')"));
+  const i = s.indexOf('function Open-Ext'), j = s.indexOf('function Ensure-Dev');
+  assert.ok(s.slice(i, j).includes("'closeButton'"));
+});
+
+// ── Biến PowerShell không được che biến cấp script (PowerShell không phân biệt hoa thường, phạm vi động) ──
+test('script sinh ra: không biến cục bộ nào trùng tên (không phân biệt hoa thường) với biến cấp script', () => {
+  const s = ea.buildAutomationScript({ action: 'remove-dups', hwnd: '1', extName: 'x', extId: ID_A, dupIds: [ID_B] });
+  const names = ['UpmHwnd', 'hwndNum', 'action', 'folder', 'extName', 'extId', 'expectVersion', 'dupIds', 'claudePats', 'udExpect', 'udDefault',
+    'AE', 'TS', 'PC', 'CT', 'VP', 'IP', 'TP', 'WP', 'H', 'verLabels', 'mdcCond', 'Res', 'Extra'];
+  const lines = s.split('\n');
+  const bodyStart = lines.findIndex(l => l.startsWith('$ErrorActionPreference'));
+  const initOk = /^\$(script:)?(hwndNum|action|folder|extName|extId|expectVersion|dupIds|claudePats|verLabels|udExpect|udDefault|AE|TS|PC|CT|VP|IP|TP|WP|UpmHwnd|Res|Extra|mdcCond) = /;
+  const alt = names.join('|');
+  const bad = [];
+  lines.forEach((l, i) => {
+    if (i < bodyStart) return;
+    const t = l.trim();
+    if (initOk.test(t) && !l.startsWith(' ')) return;            // gán khởi tạo ở cấp script (không thụt lề)
+    if (new RegExp('foreach \\(\\$(' + alt + ') in ', 'i').test(t)) bad.push(t);
+    if (new RegExp('(^|[;{(,]\\s*)\\$(' + alt + ') [-+]?= ', 'i').test(t)) bad.push(t);
+    if (new RegExp('\\[[a-z0-9.\\[\\]]+\\]\\$(' + alt + ')\\b\\s*[,)]', 'i').test(t) && /^function /i.test(t)) bad.push(t);   // tham số hàm
+  });
+  assert.deepStrictEqual(bad, []);
+  assert.ok(s.includes('$script:UpmHwnd = [IntPtr][long]$hwndNum'));
+  assert.ok(!/\$H\b/.test(s));                                      // không còn $H trần
 });

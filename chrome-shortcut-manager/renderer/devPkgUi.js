@@ -6,7 +6,7 @@
     'bo-qua-khoa': 'Bỏ qua vì khóa', 'can-lam-tay': 'Cần làm tay', loi: 'Lỗi', 'da-dung': 'Đã dừng',
   };
   const STATUS_LABEL = { 'da-cai': 'Đã cài', 'can-lam-tay': 'Cần làm tay', loi: 'Lỗi' };
-  const ACTION_LABEL = { install: 'Cài', reload: 'Tải lại', remove: 'Gỡ' };
+  const ACTION_LABEL = { install: 'Cài', reload: 'Tải lại', remove: 'Gỡ', 'remove-dups': 'Gỡ bản cũ trùng tên' };
 
   let packages = [];
   let baseDir = '';
@@ -22,6 +22,7 @@
   };
   const filteredDirs = () => (typeof currentFiltered !== 'undefined' ? currentFiltered : []).map(p => p.profileDirectory);
   const pkgOf = slug => packages.find(p => p.slug === slug) || null;
+  const dupDirs = pkg => Object.entries((pkg && pkg.profiles) || {}).filter(([, v]) => v && Array.isArray(v.dupIds) && v.dupIds.length).map(([d]) => d);
   const installedDirs = pkg => Object.entries((pkg && pkg.profiles) || {}).filter(([, v]) => v && v.status === 'da-cai').map(([d]) => d);
 
   async function load() {
@@ -65,10 +66,10 @@
     const entries = Object.entries(pkg.profiles || {});
     if (!entries.length) return '<div class="text-muted dp-small">Chưa Chrome nào ghi nhận gói này.</div>';
     entries.sort((a, b) => nameOf(a[0]).localeCompare(nameOf(b[0])));
-    return `<table class="dp-table"><thead><tr><th>Chrome</th><th>Trạng thái</th><th>Bản</th><th>Ghi chú</th></tr></thead><tbody>${
+    return `<table class="dp-table"><thead><tr><th>Chrome</th><th>Trạng thái</th><th>Bản</th><th>Bản trùng tên</th><th>Ghi chú</th></tr></thead><tbody>${
       entries.map(([dir, v]) => {
         const old = v.status === 'da-cai' && v.version && v.version !== pkg.version;
-        return `<tr><td>${eh(nameOf(dir))}</td><td>${eh(STATUS_LABEL[v.status] || v.status)}${old ? ' <span class="dp-warn">cần tải lại</span>' : ''}</td><td>${eh(v.version || '')}</td><td class="dp-note-cell">${eh(v.note || '')}</td></tr>`;
+        return `<tr><td>${eh(nameOf(dir))}</td><td>${eh(STATUS_LABEL[v.status] || v.status)}${old ? ' <span class="dp-warn">cần tải lại</span>' : ''}</td><td>${eh(v.version || '')}</td><td>${(v.dupIds || []).length ? '<span class="dp-warn">' + (v.dupIds || []).length + '</span>' : '0'}</td><td class="dp-note-cell">${eh(v.note || '')}</td></tr>`;
       }).join('')}</tbody></table>`;
   }
 
@@ -96,6 +97,7 @@
     box.classList.remove('hidden');
     const nFiltered = filteredDirs().length;
     const nInstalled = installedDirs(pkg).length;
+    const nDup = dupDirs(pkg).length;
     box.innerHTML = `
       <div class="dp-detail-head">
         <div><b>${eh(pkg.name)}</b> <span class="dp-ver">v${eh(pkg.version)}</span></div>
@@ -112,6 +114,7 @@
         <button class="btn btn-secondary btn-sm" id="dp-run-reload" ${nInstalled ? '' : 'disabled'}>Tải lại bản mới cho ${nInstalled} Chrome đã cài</button>
         <button class="btn btn-danger btn-sm" id="dp-run-remove" ${nFiltered ? '' : 'disabled'}>Gỡ khỏi ${nFiltered} Chrome đang lọc</button>
       </div>
+      ${nDup ? `<div class="dp-runbar"><button class="btn btn-outline btn-sm" id="dp-run-dups">Gỡ bản cũ trùng tên (${nDup} Chrome)</button></div>` : ''}
       ${rowsHtml(pkg)}
       ${manualHtml(pkg)}`;
     const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
@@ -121,6 +124,7 @@
     on('dp-run-install', () => askRun('install', filteredDirs()));
     on('dp-run-reload', () => askRun('reload', installedDirs(pkg)));
     on('dp-run-remove', () => askRun('remove', filteredDirs()));
+    on('dp-run-dups', () => askRun('remove-dups', dupDirs(pkg)));
     on('dp-copy-path', () => {
       const done = () => showToast('Đã chép đường dẫn thư mục gói', 'success');
       try { navigator.clipboard.writeText(pkg.folder).then(done, () => showToast(pkg.folder, 'info')); } catch { showToast(pkg.folder, 'info'); }
@@ -169,12 +173,13 @@
     const pkg = pkgOf(selected);
     if (!pkg || !dirs.length) return;
     pendingRun = { slug: pkg.slug, action, dirs };
-    const verb = { install: `Cài gói "${pkg.name}" v${pkg.version} cho`, reload: `Tải lại bản mới của gói "${pkg.name}" (v${pkg.version}) cho`, remove: `Gỡ gói "${pkg.name}" khỏi` }[action];
+    const verb = { 'remove-dups': `Gỡ bản cũ trùng tên của gói "${pkg.name}" khỏi`, install: `Cài gói "${pkg.name}" v${pkg.version} cho`, reload: `Tải lại bản mới của gói "${pkg.name}" (v${pkg.version}) cho`, remove: `Gỡ gói "${pkg.name}" khỏi` }[action];
     const box = $('dp-confirm');
     box.innerHTML = `
       <div class="dp-box-title">Xác nhận</div>
       <p><b>${verb} ${dirs.length} Chrome.</b></p>
-      ${action === 'remove' ? '' : `<div class="dp-perms">${permsHtml(pkg)}</div>`}
+      ${action === 'remove' || action === 'remove-dups' ? '' : `<div class="dp-perms">${permsHtml(pkg)}</div>`}
+      ${action === 'remove-dups' ? '<p>Chỉ gỡ tiện ích GIẢI NÉN có cùng tên với gói, nằm ở thư mục khác thư mục gói của app. Bản của gói và mọi tiện ích khác giữ nguyên.</p>' : ''}
       <ul class="dp-warn-list">
         <li>Trong lúc chạy, không dùng chuột và bàn phím.</li>
         <li>Chạy lần lượt từng Chrome; Chrome đang khóa sẽ bị bỏ qua.</li>
@@ -187,6 +192,7 @@
         <button class="btn btn-primary" id="dp-confirm-yes">Bắt đầu</button>
       </div>`;
     box.classList.remove('hidden');
+    try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch { /* bỏ qua */ }
     $('dp-confirm-no').addEventListener('click', () => { pendingRun = null; box.classList.add('hidden'); });
     $('dp-confirm-yes').addEventListener('click', startRun);
   }
@@ -208,7 +214,9 @@
   function renderProgress() {
     const box = $('dp-progress');
     if (!progress) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    const wasHidden = box.classList.contains('hidden');
     box.classList.remove('hidden');
+    if (wasHidden) { try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch { /* bỏ qua */ } }
     const rows = progress.order.map(d => {
       const r = progress.rows[d];
       return `<tr class="dp-st-${eh(r.state)}"><td>${eh(r.name)}</td><td>${eh(STATE_LABEL[r.state] || r.state)}</td><td class="dp-note-cell">${eh(r.note || '')}</td></tr>`;
