@@ -14,6 +14,11 @@ let lastScan = { machineCount: 0, missing: [] }; // kết quả so sánh "Chrome
 
 // ── Changelog — lịch sử phiên bản (mới nhất lên đầu) ──────
 const CHANGELOG = [
+  { v: '1.11.13', items: [
+    'Gói tiện ích thử nghiệm: menu "Chức năng" → "Gói tiện ích thử nghiệm". Nhập gói tiện ích nhà phát triển gửi (thư mục hoặc file .zip), rồi cài, tải lại bản mới, gỡ cho nhóm Chrome đang lọc. App tự thao tác trên trang Tiện ích của từng Chrome, lần lượt từng cái',
+    'Trước khi chạy có hộp xác nhận nêu số Chrome và quyền tiện ích xin. Trong lúc chạy không dùng chuột và bàn phím. Chrome đang khóa bị bỏ qua; Chrome nào không tự làm được thì có hướng dẫn làm tay và nút chép đường dẫn thư mục gói',
+    'Cần bật Chế độ nhà phát triển của Chrome (app tự bật), tiện ích cài dạng giải nén, tab Claude.ai trong Chrome đó bị đóng khi chạy. Cập nhật gói ghi đè cùng thư mục nên giữ mã tiện ích',
+  ] },
   { v: '1.11.12', items: [
     'App nhớ kết quả Social đã load: tắt mở lại app hay bấm "Quét lại" thì số Social ở đầu trang, cột trái và từng thẻ vẫn còn, không về 0 như trước',
     'Chỉ lưu có hoặc không đăng nhập từng trang (không lưu cookie, mã, email), trong bộ nhớ của app trên từng máy. Chrome đang khóa bằng mã không được lưu. Đổi danh sách trang Social thì bản lưu bị xóa, cần load lại',
