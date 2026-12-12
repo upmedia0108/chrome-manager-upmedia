@@ -10,7 +10,11 @@ const TIEN_TO_THONG_DIEP = 'ucp-ban-cai-v1';
 const THUAT_TOAN = 'ed25519';
 
 // Khóa công khai PEM SPKI (chính: khớp Secret UCP_KHOA_KY_ED25519; dự phòng: khóa riêng Sếp cất ngoài máy) — Claude dán sau khi Sếp đồng ý.
-const KHOA_CONG_KHAI = { chinh: null, 'du-phong': null };
+// Khóa công khai Ed25519 (SPKI PEM). Mã khóa: chinh 3d9c5f455866920a, du-phong 2fc84d36df3260a0.
+const KHOA_CONG_KHAI = {
+  chinh: '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAVi3bXhPxcRpwpyurAhtga8t0vUIqcdqSJ3FAUTMJJps=\n-----END PUBLIC KEY-----\n',
+  'du-phong': '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEACH5CGEhGQKoaUdSXdcu60jbA3fEwnWoiCZlN9y+XFvc=\n-----END PUBLIC KEY-----\n',
+};
 
 function cacKhoaNhung() {
   return Object.keys(KHOA_CONG_KHAI)
