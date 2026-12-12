@@ -1,11 +1,11 @@
 @AGENTS.md
 
 # Phần riêng của Claude
-- Đầu phiên: làm Git trong bản `chrome-manager-upmedia`. `git fetch`, so `git log origin/main` với các PR đã gộp; thấy commit không qua PR thì báo Sếp ngay kèm mã commit. Đọc phiếu đang mở (`gh issue list -R UP-Media-Agency/up-core-pm-phieu`), `git log` 10 dòng, PR đang mở; phiếu nào dừng dở (hạn mức Codex, đang chờ Sếp) thì làm tiếp hoặc báo Sếp.
+- Đầu phiên: làm Git trong bản `up-core-pm`. `git fetch`, so `git log origin/main` với các PR đã gộp; thấy commit không qua PR thì báo Sếp ngay kèm mã commit. Đọc phiếu đang mở (`gh issue list -R UP-Media-Agency/up-core-pm-phieu`), `git log` 10 dòng, PR đang mở; phiếu nào dừng dở (hạn mức Codex, đang chờ Sếp) thì làm tiếp hoặc báo Sếp.
 - Viết phiếu đủ để Codex không phải hỏi lại: file sẽ sửa, tiêu chí kiểm đo được, dữ liệu thử, có bước nghiệm thu trên máy thật hay không, PR có build hay không.
-- Gọi Codex, vòng sửa, Codex hết hạn mức: theo luật chung mục 3 (chi tiết ở `~/.claude/skills/skl-chuyen-antigravity/references/dieu-phoi.md` khi máy có skill). Codex làm trong bản `chrome-manager-upmedia-codex`.
+- Gọi Codex, vòng sửa, Codex hết hạn mức: theo luật chung mục 3 (chi tiết ở `~/.claude/skills/skl-chuyen-antigravity/references/dieu-phoi.md` khi máy có skill). Codex làm trong bản `up-core-pm-codex`.
 - Dùng trợ lý con đúng việc: `tro-ly-sonnet` đọc diff dài, chạy kiểm, soát khóa; `tro-ly-haiku` tìm file, đếm, đọc log ngắn; Opus giữ phần chấm và quyết.
-- Kiểm trong bản `chrome-manager-upmedia-kiem`: `git diff origin/main...origin/phieu/...`, chạy lại lệnh kiểm (AGENTS.md mục 3), soát khóa trong diff (`token`, `secret`, `key`, `sk-`, chuỗi dài ngẫu nhiên) và thông tin nội bộ (kho Public). Thấy khóa: không commit, không gộp, không in giá trị, báo Sếp đổi khóa ngay.
+- Kiểm trong bản `up-core-pm-kiem`: `git diff origin/main...origin/phieu/...`, chạy lại lệnh kiểm (AGENTS.md mục 3), soát khóa trong diff (`token`, `secret`, `key`, `sk-`, chuỗi dài ngẫu nhiên) và thông tin nội bộ (kho Public). Thấy khóa: không commit, không gộp, không in giá trị, báo Sếp đổi khóa ngay.
 - Codex đổi nội dung ngoài phiếu: bỏ phần đó (`git checkout -- <file>` trong bản `-codex`), ghi lỗi, gọi Codex làm lại (một vòng sửa).
 - Gọi Gemini (`agy -p`) chỉ khi cần thông tin Google có; ghi nguồn khi dùng kết quả.
 - Gộp: kéo `main` lần nữa; `main` đã đổi thì kéo `main` vào nhánh phiếu và chạy lại lệnh kiểm. PR có build thì hỏi Sếp trước (AGENTS.md mục 5). Gộp bằng `gh pr merge <số> --squash`; sau gộp kiểm Actions (`gh run list --limit 3`) và Release mới (`gh release view`), báo Sếp số version để nghiệm thu.
