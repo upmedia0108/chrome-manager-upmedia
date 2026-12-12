@@ -1,4 +1,4 @@
-// ── Tự cập nhật (electron-updater + GitHub Releases, kho Public) + kiểm chữ ký Ed25519 (ucp v2.3.0) ──
+// ── Tự cập nhật (electron-updater + GitHub Releases, kho Public) + kiểm chữ ký Ed25519 (ucp v2.4.0) ──
 // Tách khỏi main.js để test được: mọi phụ thuộc (autoUpdater, dialog, nhật ký, kho) nhận qua tham số.
 // electron-updater gọi autoUpdater.verifyUpdateCodeSignature(publisherNames, tệp) sau khi tải xong và kiểm
 // sha512, vì app-update.yml có publisherName ["UP Media"] (chỉ để gọi hàm này; không phải chứng thư Windows).

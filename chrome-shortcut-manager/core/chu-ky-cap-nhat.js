@@ -1,4 +1,4 @@
-// ── Chữ ký Ed25519 cho bản cài cập nhật (ucp v2.3.0, phiếu ucp-2b) ──
+// ── Chữ ký Ed25519 cho bản cài cập nhật (ucp v2.4.0, phiếu ucp-2b) ──
 // CI ký thông điệp:  ucp-ban-cai-v1\n<version>\n<tên tệp Setup>\n<sha512 base64 của tệp Setup>
 // rồi nối khối ucpChuKy { thuatToan: ed25519, khoa: <mã khóa>, chuKy: <base64> } vào cuối latest.yml.
 // App kiểm chữ ký bằng khóa công khai nhúng dưới đây trước khi cài bản mới (giai đoạn 1: chỉ ghi nhật ký).

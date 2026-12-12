@@ -15,7 +15,7 @@ chrome-shortcut-manager/
 │   ├── nap-mo-dun.js     Quét modules/*/module.json, nạp, cô lập mô-đun lỗi
 │   ├── kenh-loi.js       Kênh IPC của lõi (12 kênh)
 │   ├── nang-quyen.js     Tự chạy dưới quyền Administrator (ensureElevated)
-│   ├── cap-nhat.js       Tự cập nhật (electron-updater) + gán verifyUpdateCodeSignature kiểm chữ ký bản cài (từ v2.3.0)
+│   ├── cap-nhat.js       Tự cập nhật (electron-updater) + gán verifyUpdateCodeSignature kiểm chữ ký bản cài (từ v2.4.0)
 │   └── chu-ky-cap-nhat.js Chữ ký Ed25519 bản cài: thông điệp, mã khóa, ký, kiểm, sha512 tệp; khóa công khai nhúng (chỉ crypto, fs)
 ├── modules/              MÔ-ĐUN
 │   └── chrome/           Quản lý Chrome (76 kênh): toàn bộ chức năng có từ bản 2.0
@@ -25,6 +25,9 @@ chrome-shortcut-manager/
 │   └── han-muc/          Hạn mức hsa (3 kênh, chỉ máy chủ, từ v2.2.0): gọi bang_han_muc.py có sẵn, không chép logic
 │       ├── module.json, index.js (activate)
 │       └── hsa.js        Hàm thuần (chọn Python, dựng lệnh, tách dòng, cách mở bảng) + dịch vụ chạy tiến trình
+│   └── thong-so-may/     Thông số máy (3 kênh, mọi máy, từ v2.3.0): đọc cấu hình bằng PowerShell, chấm Tốt / Trung bình / Yếu
+│       ├── module.json, index.js (activate; clipboard, Desktop chỉ nạp Electron khi kênh được gọi)
+│       └── thongSo.js    Script PowerShell + hàm thuần (chuẩn hóa, chấm, báo cáo) + dịch vụ chạy tiến trình
 ├── scripts/              Chạy ngoài app: ky-ban-phat-hanh.js (CI ký latest.yml), tao-khoa-ky.js (tạo cặp khóa, chạy tay)
 ├── src/                  Thư viện logic (giữ nguyên chỗ, tên; 4 tệp chép sang mcp-server/server/shared/)
 └── renderer/             Giao diện (không đổi vì việc tách lõi)
@@ -41,6 +44,7 @@ app sẵn sàng
       → nạp mô-đun: modules/chrome activate(ctx)
             → dịch vụ khóa (initLockService) → đăng ký 76 kênh → extHost khởi động nền
          modules/han-muc activate(ctx) (chỉ vai trò may-chu) → đăng ký 3 kênh (không chạy tiến trình nào)
+         modules/thong-so-may activate(ctx) (cả hai vai trò) → đăng ký 3 kênh (không chạy tiến trình nào)
   → menu → cửa sổ chính → tự cập nhật (core/cap-nhat.js: chỉ khi app đã đóng gói; kiểm chữ ký bản cài,
     ghi nhật ký [cap-nhat] và kho trạng thái không gian cap-nhat, khóa lan-kiem-cuoi)
 ```
@@ -52,7 +56,7 @@ Mọi kênh IPC có sẵn trước khi cửa sổ tải giao diện.
 - Tệp `<userData>/vai-tro.json`: `{ "vaiTro": "may-chu" }` hoặc `{ "vaiTro": "may-con" }`.
 - Thiếu tệp, tệp hỏng, giá trị lạ: **may-con** (an toàn: máy con không có phần ra lệnh sang máy khác).
 - Mô-đun khai báo vai trò được chạy trong `module.json` (`vaiTro`). Bộ nạp chỉ nạp mô-đun có vai trò máy hiện tại.
-- Ví dụ: `chrome` chạy ở cả hai vai trò; `han-muc` (v2.2.0) chỉ `may-chu`. Ở máy con, 3 kênh `han-muc-*` không được đăng ký và giao diện ẩn nút "Hạn mức hsa" (đọc `getModuleStatus()`).
+- Ví dụ: `chrome` và `thong-so-may` (v2.3.0) chạy ở cả hai vai trò; `han-muc` (v2.2.0) chỉ `may-chu`. Ở máy con, 3 kênh `han-muc-*` không được đăng ký và giao diện ẩn nút "Hạn mức hsa" (đọc `getModuleStatus()`).
 
 ## 3. Kho trạng thái (`core/kho-trang-thai.js`)
 
@@ -124,7 +128,7 @@ Viết một bản cài đặt khác **cùng API** (ví dụ `taoKhoD1({ ... })`
    module.exports = { activate };
    ```
    Đường dẫn tài nguyên dựng từ gốc app `path.join(__dirname, '..', '..')`, không từ `__dirname` của mô-đun. Lấy cửa sổ chính qua `ctx.layCuaSoChinh()` lúc dùng, không giữ từ lúc `activate`.
-4. Kênh mới cho giao diện: thêm vào `preload.js` (không đổi kênh cũ). Bài `test/hop-dong-ipc.test.js` khẳng định mọi kênh preload gọi được đăng ký đúng một lần (bài nạp ở vai trò `may-chu` để có đủ mô-đun), nên cập nhật số kênh trong bài đó (v2.2.0: 91 = 12 lõi + 76 chrome + 3 han-muc). Mô-đun chỉ chạy ở một vai trò: giao diện kiểm `getModuleStatus()` trước khi hiện nút gọi kênh của nó.
+4. Kênh mới cho giao diện: thêm vào `preload.js` (không đổi kênh cũ). Bài `test/hop-dong-ipc.test.js` khẳng định mọi kênh preload gọi được đăng ký đúng một lần (bài nạp ở vai trò `may-chu` để có đủ mô-đun), nên cập nhật số kênh trong bài đó (v2.3.0: 94 = 12 lõi + 76 chrome + 3 han-muc + 3 thong-so-may). Mô-đun chỉ chạy ở một vai trò: giao diện kiểm `getModuleStatus()` trước khi hiện nút gọi kênh của nó.
 5. Trạng thái của mô-đun: dùng `ctx.kho` với không gian riêng; giao diện muốn đọc ghi trực tiếp thì thêm không gian vào danh sách cho phép `KHONG_GIAN_RENDERER` trong `core/kenh-loi.js`.
 6. Thêm test vào `chrome-shortcut-manager/test/`, chạy `npm test`. Thư mục `modules/**/*` đã có trong `build.files`.
 
