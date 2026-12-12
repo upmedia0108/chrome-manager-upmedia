@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tiến trình gói tiện ích</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body class="dp-overlay-body">
+  <main class="dp-overlay-card">
+    <div class="dp-overlay-checker"></div>
+    <div class="dp-overlay-content">
+      <div class="dp-overlay-head">
+        <div id="overlay-title" class="dp-overlay-title">Đang chuẩn bị...</div>
+        <button id="overlay-action" class="btn btn-danger btn-xs">Dừng</button>
+      </div>
+      <div class="dp-progress-track"><div id="overlay-bar" class="dp-progress-fill"></div></div>
+      <div class="dp-progress-meta">
+        <span id="overlay-count">0/0 Chrome</span>
+        <span id="overlay-percent">0%</span>
+      </div>
+      <div id="overlay-time" class="dp-overlay-time">Đang tính thời gian...</div>
+      <div id="overlay-current" class="dp-overlay-current">
+        <span id="overlay-spinner" class="dp-spinner" aria-hidden="true"></span>
+        <span><b id="overlay-chrome">Chrome</b> · <span id="overlay-step">Đang chuẩn bị</span></span>
+      </div>
+      <div id="overlay-warning" class="dp-no-input">Không dùng chuột và bàn phím cho tới khi xong</div>
+      <div id="overlay-summary" class="dp-overlay-summary hidden"></div>
+    </div>
+  </main>
+  <script>
+    (function () {
+      const ACTIONS = { install: 'Cài', reload: 'Tải lại', remove: 'Gỡ', 'remove-dups': 'Gỡ bản cũ trùng tên' };
+      const el = id => document.getElementById(id);
+      let closeTimer = null;
+      const duration = ms => {
+        const value = Math.max(0, Number(ms) || 0);
+        if (value < 10000) return 'dưới 10 giây';
+        const total = Math.ceil(value / 10000) * 10;
+        const minutes = Math.floor(total / 60);
+        const seconds = total % 60;
+        return minutes ? `khoảng ${minutes} phút${seconds ? ` ${seconds} giây` : ''}` : `khoảng ${seconds} giây`;
+      };
+      function render(data) {
+        if (!data) return;
+        try {
+          if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+          const finished = data.state === 'ket-thuc';
+          const total = Number(data.total) || 0;
+          const done = Number(data.doneCount) || 0;
+          const ratio = finished ? 1 : Math.max(0, Math.min(1, Number(data.progressRatio) || 0));
+          el('overlay-title').textContent = finished
+            ? `Xong: ${ACTIONS[data.action] || 'Chạy'} gói ${data.pkgName || ''}`
+            : `Đang chạy: ${ACTIONS[data.action] || 'Chạy'} gói ${data.pkgName || ''}`;
+          el('overlay-bar').style.width = `${Math.round(ratio * 100)}%`;
+          el('overlay-count').textContent = `${done}/${total} Chrome`;
+          el('overlay-percent').textContent = `${Math.round(ratio * 100)}%`;
+          if (finished) {
+            const counts = data.counts || {};
+            const skipped = (counts['bo-qua'] || 0) + (counts['bo-qua-khoa'] || 0) + (counts['da-dung'] || 0);
+            el('overlay-time').textContent = `Tổng thời gian: ${duration(data.elapsedMs)}`;
+            el('overlay-current').classList.add('hidden');
+            el('overlay-warning').classList.add('hidden');
+            el('overlay-summary').classList.remove('hidden');
+            el('overlay-summary').textContent = `Xong ${counts.xong || 0} · Bỏ qua ${skipped} · Cần làm tay ${counts['can-lam-tay'] || 0} · Lỗi ${counts.loi || 0}`;
+            el('overlay-action').textContent = 'Đóng';
+            el('overlay-action').disabled = false;
+            closeTimer = setTimeout(() => window.close(), 8000);
+            return;
+          }
+          el('overlay-current').classList.remove('hidden');
+          el('overlay-warning').classList.remove('hidden');
+          el('overlay-summary').classList.add('hidden');
+          el('overlay-time').textContent = `${data.etaIsGuess ? 'Ước tính còn ' : 'Còn '}${duration(data.etaMs)} · đã chạy ${duration(data.elapsedMs)}`;
+          el('overlay-chrome').textContent = data.name || data.dir || 'Chrome';
+          el('overlay-step').textContent = data.stepLabel || 'Đang xử lý';
+          el('overlay-action').textContent = 'Dừng';
+          el('overlay-action').disabled = false;
+        } catch (error) {
+          console.error('Không thể cập nhật khung tiến trình gói tiện ích:', error);
+        }
+      }
+      el('overlay-action').addEventListener('click', async () => {
+        if (el('overlay-action').textContent === 'Đóng') { window.close(); return; }
+        el('overlay-action').disabled = true;
+        el('overlay-action').textContent = 'Đang dừng...';
+        await window.app.devPkgStop();
+      });
+      window.app.onDevPkgProgress(render);
+    })();
+  </script>
+</body>
+</html>

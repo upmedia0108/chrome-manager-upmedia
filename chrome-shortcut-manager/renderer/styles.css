@@ -682,3 +682,22 @@ textarea.np-input{min-height:64px;line-height:1.5}
 .dp-st-can-lam-tay td:nth-child(2),.dp-st-loi td:nth-child(2){color:var(--danger);font-weight:700}
 .dp-st-dang-lam td:nth-child(2){color:var(--upm-green);font-weight:700}
 .dp-box.hidden,.dp-detail.hidden{display:none}
+.dp-progress-track{height:12px;background:#e4e3d7;border:1px solid var(--upm-grey);border-radius:999px;overflow:hidden;margin:8px 0 5px}
+.dp-progress-fill{height:100%;width:0;background:var(--upm-green);border-radius:999px;transition:width .25s ease}
+.dp-progress-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:11.5px;margin-bottom:8px}
+.dp-current-step{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--upm-green);margin:8px 0}
+.dp-spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--upm-grey);border-top-color:var(--upm-green);border-radius:50%;flex:0 0 auto;animation:dp-spin .8s linear infinite}
+.dp-no-input{background:var(--upm-yellow);color:#1a1a1a;border-radius:8px;padding:7px 10px;font-weight:800;font-size:12px;text-align:center;margin:8px 0}
+@keyframes dp-spin{to{transform:rotate(360deg)}}
+
+/* Khung nổi tiến trình gói tiện ích */
+.dp-overlay-body{margin:0;background:transparent;overflow:hidden;font-family:'Be Vietnam Pro','Segoe UI',sans-serif;color:var(--text)}
+.dp-overlay-card{height:240px;background:var(--upm-cream);border:2px solid var(--upm-green);border-radius:14px;box-sizing:border-box;overflow:hidden;box-shadow:0 12px 35px rgba(14,90,42,.25)}
+.dp-overlay-checker{height:10px;background:repeating-conic-gradient(var(--upm-green) 0% 25%,#fff 0% 50%) 0/20px 20px}
+.dp-overlay-content{padding:14px 16px}
+.dp-overlay-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.dp-overlay-title{font-family:'Unbounded','Arial Black',sans-serif;color:var(--upm-green);font-size:13px;font-weight:800;line-height:1.35;max-width:330px}
+.dp-overlay-time{font-size:11.5px;color:var(--muted);margin:2px 0 7px}
+.dp-overlay-current{display:flex;align-items:center;gap:8px;font-size:12px;min-height:22px}
+.dp-overlay-summary{background:#fff;border:1px solid var(--upm-grey);border-radius:8px;padding:9px 10px;font-size:12px;font-weight:700;color:var(--upm-green);margin-top:8px}
+.dp-overlay-body .hidden{display:none}

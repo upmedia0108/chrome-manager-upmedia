@@ -8,6 +8,7 @@ const path = require('path');
 
 const dp = require('../src/devPackages');
 const ea = require('../src/extAutomation');
+const pm = require('../src/progressMath');
 
 const ID_A = 'a'.repeat(32);
 const ID_B = 'b'.repeat(32);
@@ -403,4 +404,49 @@ test('script sinh ra: không biến cục bộ nào trùng tên (không phân bi
   assert.deepStrictEqual(bad, []);
   assert.ok(s.includes('$script:UpmHwnd = [IntPtr][long]$hwndNum'));
   assert.ok(!/\$H\b/.test(s));                                      // không còn $H trần
+});
+
+// ── Tiến trình và thời gian ước tính (phiếu 4d) ──────────
+test('parseStepLine: chỉ nhận mã UPMSTEP đã biết và có nhãn tiếng Việt', () => {
+  assert.strictEqual(ea.parseStepLine('UPMSTEP|mo-trang\r'), 'mo-trang');
+  assert.strictEqual(ea.STEP_LABELS['dong-chrome'], 'Đóng Chrome');
+  assert.strictEqual(ea.parseStepLine('UPMSTEP|khong-biet'), null);
+  assert.strictEqual(ea.parseStepLine('nhiễu'), null);
+});
+
+test('script tự động hóa: có đủ bước theo thao tác và JSON vẫn là dòng cuối', () => {
+  const install = ea.buildAutomationScript({ action: 'install', hwnd: '1', folder: 'C:\\goi', extName: 'x', extId: ID_A });
+  for (const code of ['mo-trang', 'bat-che-do-nha-phat-trien', 'chon-thu-muc', 'kiem-lai', 'quet-ban-trung']) {
+    assert.ok(install.includes(`Write-Output 'UPMSTEP|${code}'`), code);
+  }
+  const removeDups = ea.buildAutomationScript({ action: 'remove-dups', hwnd: '1', extName: 'x', extId: ID_A, dupIds: [ID_B] });
+  assert.ok(removeDups.includes("Write-Output 'UPMSTEP|go-ban-trung'"));
+  assert.ok(removeDups.trimEnd().endsWith('Write-Output (ConvertTo-Json -InputObject $script:Res -Compress)'));
+});
+
+test('estimateEta: chưa có Chrome xong dùng mặc định và đánh dấu ước tính', () => {
+  assert.deepStrictEqual(pm.estimateEta({ action: 'install', doneDurationsMs: [], remaining: 3, currentElapsedMs: 5000 }), { etaMs: 70000, isGuess: true });
+  assert.deepStrictEqual(pm.estimateEta({ action: 'reload', doneDurationsMs: [], remaining: 0, currentElapsedMs: 9999 }), { etaMs: 0, isGuess: true });
+});
+
+test('estimateEta: có Chrome xong dùng trung bình và trừ thời gian Chrome hiện tại', () => {
+  assert.deepStrictEqual(pm.estimateEta({ action: 'install', doneDurationsMs: [20000, 30000], remaining: 2, currentElapsedMs: 10000 }), { etaMs: 40000, isGuess: false });
+  assert.deepStrictEqual(pm.estimateEta({ action: 'remove', doneDurationsMs: [-1, NaN, 12000], remaining: 1, currentElapsedMs: 15000 }), { etaMs: 0, isGuess: false });
+});
+
+test('formatDuration: dưới 10 giây, giây và phút có tiếng Việt', () => {
+  assert.strictEqual(pm.formatDuration(9000), 'dưới 10 giây');
+  assert.strictEqual(pm.formatDuration(12000), 'khoảng 20 giây');
+  assert.strictEqual(pm.formatDuration(79000), 'khoảng 1 phút 20 giây');
+  assert.strictEqual(pm.formatDuration(120000), 'khoảng 2 phút');
+});
+
+test('devPkgOverlay: mọi el id có phần tử tương ứng và có quy tắc hidden', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'devPkgOverlay.html'), 'utf8');
+  const calledIds = [...html.matchAll(/\bel\(['"]([^'"]+)['"]\)/g)].map(match => match[1]);
+  const elementIds = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
+  const missingIds = [...new Set(calledIds)].filter(id => !elementIds.has(id));
+
+  assert.deepStrictEqual(missingIds, []);
+  assert.match(html, /\.hidden\s*\{[^}]*display\s*:\s*none\s*!important\s*;?[^}]*\}/);
 });

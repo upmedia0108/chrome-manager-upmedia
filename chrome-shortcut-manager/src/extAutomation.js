@@ -13,7 +13,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFile, spawn } = require('child_process');
+const { spawn } = require('child_process');
 const chromeWindows = require('./chromeWindows');
 
 const ACTIONS = ['install', 'reload', 'remove', 'remove-dups', 'close'];
@@ -22,6 +22,18 @@ const ID_RE = /^[a-p]{32}$/;
 const VERSION_LABELS = ['Version', 'Phiên bản'];
 // Tab do tiện ích Claude tự mở khi tạo Chrome — đóng trước mỗi bước (khớp theo phần tên tab, không phân biệt hoa thường)
 const CLAUDE_TAB_PATTERNS = ['Claude.ai'];
+const STEP_LABELS = Object.freeze({
+  'mo-chrome': 'Mở Chrome',
+  'mo-trang': 'Mở trang Tiện ích',
+  'bat-che-do-nha-phat-trien': 'Bật Chế độ nhà phát triển',
+  'chon-thu-muc': 'Chọn thư mục gói',
+  'kiem-lai': 'Kiểm tra kết quả',
+  'tai-lai': 'Tải lại tiện ích',
+  go: 'Gỡ tiện ích',
+  'quet-ban-trung': 'Quét bản trùng tên',
+  'go-ban-trung': 'Gỡ bản trùng tên',
+  'dong-chrome': 'Đóng Chrome',
+});
 
 // ── Thoát chuỗi PowerShell ───────────────────────────────
 // Chuỗi người dùng chỉ được đưa vào script dưới dạng chuỗi nháy đơn, nháy đơn nhân đôi.
@@ -249,6 +261,7 @@ function Note-Version($w) {
 }
 # Bản trùng tên: trang danh sách lọc theo tên, đọc các Text mã (32 ký tự a-p) khác mã của gói. Không tự gỡ; lỗi thì ghi chú, không làm hỏng kết quả
 function Scan-Dups($w) {
+  Write-Output 'UPMSTEP|quet-ban-trung'
   try {
     Open-Ext $w
     Ensure-Dev $w
@@ -268,6 +281,7 @@ function Scan-Dups($w) {
 }
 
 function Do-Install($w) {
+  Write-Output 'UPMSTEP|mo-trang'
   if (Open-Detail $w $extId) {
     Note-Version $w
     $script:Res = @{ ok = $true; step = 'da-co-san'; verified = $true; note = 'Tien ich ma nay da co san, khong tai lai goi' }
@@ -275,7 +289,9 @@ function Do-Install($w) {
     return
   }
   Open-Ext $w
+  Write-Output 'UPMSTEP|bat-che-do-nha-phat-trien'
   Ensure-Dev $w
+  Write-Output 'UPMSTEP|chon-thu-muc'
   $load = Find-Id $w 'loadUnpacked' 6
   if (-not $load) { Fail 'khong-thay-loadUnpacked' 'Khong thay nut Tai tien ich da giai nen' }
   if (-not (Do-Invoke $load)) { Fail 'khong-bam-duoc-loadUnpacked' 'Khong bam duoc nut Tai tien ich da giai nen' }
@@ -295,6 +311,7 @@ function Do-Install($w) {
   if ($okBtn -eq [IntPtr]::Zero) { Fail 'khong-thay-nut-ok' 'Khong thay nut OK trong hop thoai' }
   [void][UPMExt.W]::SendMessage($okBtn, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
   Start-Sleep -Milliseconds 2000
+  Write-Output 'UPMSTEP|kiem-lai'
   if (Open-Detail $w $extId) {
     Note-Version $w
     $script:Res = @{ ok = $true; step = 'cai'; verified = $true; note = '' }
@@ -305,17 +322,21 @@ function Do-Install($w) {
 }
 
 function Do-Reload($w) {
+  Write-Output 'UPMSTEP|mo-trang'
   if (-not (Open-Detail $w $extId)) { Fail 'khong-thay-tien-ich' ('Chrome nay khong co tien ich ma ' + $extId) }
   $rl = Find-Id $w 'dev-reload-button' 3
   if (-not $rl) {
     Open-Ext $w
+    Write-Output 'UPMSTEP|bat-che-do-nha-phat-trien'
     Ensure-Dev $w
     if (-not (Open-Detail $w $extId)) { Fail 'khong-thay-tien-ich' ('Chrome nay khong co tien ich ma ' + $extId) }
     $rl = Find-Id $w 'dev-reload-button' 6
   }
   if (-not $rl) { Fail 'khong-thay-dev-reload-button' 'Khong thay nut Tai lai cua tien ich' }
+  Write-Output 'UPMSTEP|tai-lai'
   if (-not (Do-Invoke $rl)) { Fail 'khong-bam-duoc-tai-lai' 'Khong bam duoc nut Tai lai' }
   Start-Sleep -Milliseconds 2000
+  Write-Output 'UPMSTEP|kiem-lai'
   $pres = $false; $end = (Get-Date).AddSeconds(8)
   while ((-not $pres) -and (Get-Date) -lt $end) { if (Detail-Present $w $extId) { $pres = $true } else { Start-Sleep -Milliseconds 300 } }
   if ($pres) { Note-Version $w }
@@ -354,16 +375,20 @@ function Remove-Current($w) {
   Start-Sleep -Milliseconds 1000
 }
 function Do-Remove($w) {
+  Write-Output 'UPMSTEP|mo-trang'
   if (-not (Open-Detail $w $extId)) {
     $script:Res = @{ ok = $true; step = 'da-vang'; verified = $true; note = 'Chrome nay khong con tien ich ma nay' }
     return
   }
+  Write-Output 'UPMSTEP|go'
   Remove-Current $w
+  Write-Output 'UPMSTEP|kiem-lai'
   $gone = -not (Open-Detail $w $extId)
   $script:Res = @{ ok = $gone; step = 'go'; verified = $gone; note = $(if ($gone) { '' } else { 'tien ich van con sau khi go' }) }
 }
 # Gỡ bản trùng tên: CHỈ khi trang chi tiết có Text tên (id 'name') đúng bằng tên gói VÀ là tiện ích giải nén (Hyperlink đường dẫn ~\ hoặc X:\). Không bao giờ gỡ mã của gói
 function Do-RemoveDups($w) {
+  Write-Output 'UPMSTEP|quet-ban-trung'
   $removed = New-Object System.Collections.ArrayList
   $skipped = New-Object System.Collections.ArrayList
   $failed = 0
@@ -380,6 +405,7 @@ function Do-RemoveDups($w) {
         if ([string]$lnk.Current.Name -match '^(~\\|[A-Za-z]:\\)') { $unp = $true; break }
       }
       if (-not $unp) { [void]$skipped.Add($id + ':khong-phai-giai-nen'); continue }
+      Write-Output 'UPMSTEP|go-ban-trung'
       Remove-Current $w
       if (Open-Detail $w $id) { $failed++; [void]$skipped.Add($id + ':van-con-sau-khi-go') } else { [void]$removed.Add($id) }
     } catch { $failed++; [void]$skipped.Add($id + ':loi: ' + [string]$_.Exception.Message) }
@@ -530,11 +556,16 @@ function parseResultLine(stdout) {
   return { ok: false, step: 'khong-doc-duoc-ket-qua', verified: false, note: 'PowerShell không trả dòng kết quả hợp lệ' };
 }
 
+function parseStepLine(line) {
+  const match = /^UPMSTEP\|([a-z0-9-]+)$/.exec(String(line || '').trim());
+  return match && STEP_LABELS[match[1]] ? match[1] : null;
+}
+
 // ── Chạy PowerShell ──────────────────────────────────────
 function encodePowerShell(script) { return Buffer.from(script, 'utf16le').toString('base64'); }
 
 // Script dài quá giới hạn dòng lệnh Windows (~32k ký tự) thì ghi file tạm .ps1 rồi chạy -File
-function runScript(script, { timeoutMs = 90000 } = {}) {
+function runScript(script, { timeoutMs = 90000, onStep } = {}) {
   return new Promise(resolve => {
     if (process.platform !== 'win32') return resolve({ stdout: '', stderr: '', error: 'Chỉ chạy trên Windows' });
     const base = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass'];
@@ -546,11 +577,48 @@ function runScript(script, { timeoutMs = 90000 } = {}) {
       try { fs.writeFileSync(tmp, '﻿' + script, 'utf8'); } catch (e) { return resolve({ stdout: '', stderr: '', error: e.message }); }
       args = [...base, '-File', tmp];
     }
-    execFile('powershell.exe', args, { windowsHide: true, timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' },
-      (err, stdout, stderr) => {
-        if (tmp) { try { fs.unlinkSync(tmp); } catch { /* bỏ qua */ } }
-        resolve({ stdout: String(stdout || ''), stderr: String(stderr || ''), error: err ? err.message : null });
-      });
+    const child = spawn('powershell.exe', args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    let pendingLine = '';
+    let settled = false;
+    let timedOut = false;
+    let timer = null;
+    const clean = () => { if (tmp) { try { fs.unlinkSync(tmp); } catch { /* bỏ qua */ } } };
+    const emitLines = chunk => {
+      pendingLine += chunk;
+      const lines = pendingLine.split(/\r?\n/);
+      pendingLine = lines.pop() || '';
+      for (const line of lines) {
+        const code = parseStepLine(line.replace(/^\uFEFF/, ''));
+        if (code && typeof onStep === 'function') { try { onStep(code); } catch { /* tiến trình không phụ thuộc giao diện */ } }
+      }
+    };
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', chunk => {
+      stdout += chunk;
+      emitLines(chunk);
+      if (stdout.length > 4 * 1024 * 1024) child.kill();
+    });
+    child.stderr.on('data', chunk => { stderr += chunk; if (stderr.length > 4 * 1024 * 1024) child.kill(); });
+    child.on('error', err => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clean();
+      resolve({ stdout, stderr, error: err.message });
+    });
+    child.on('close', code => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (pendingLine) emitLines('\n');
+      clean();
+      const error = timedOut ? `PowerShell quá hạn ${timeoutMs} ms` : (code === 0 ? null : `PowerShell thoát với mã ${code}`);
+      resolve({ stdout, stderr, error });
+    });
+    timer = setTimeout(() => { timedOut = true; child.kill(); }, timeoutMs);
   });
 }
 
@@ -641,19 +709,20 @@ function spawnChrome({ chromePath, userDataDir, profileDir }) {
 }
 
 // Chạy 1 thao tác trên cửa sổ đã biết hwnd → { ok, step, verified, note }
-async function runAction({ action, hwnd, folder, extName, extId, expectVersion, dupIds, userDataDir, timeoutMs = 90000 }) {
+async function runAction({ action, hwnd, folder, extName, extId, expectVersion, dupIds, userDataDir, timeoutMs = 90000, onStep }) {
   let script;
   try { script = buildAutomationScript({ action, hwnd, folder, extName, extId, expectVersion, dupIds, userDataDir }); }
   catch (e) { return { ok: false, step: 'tham-so-sai', verified: false, note: e.message }; }
-  const r = await runScript(script, { timeoutMs });
+  const r = await runScript(script, { timeoutMs, onStep });
   const res = parseResultLine(r.stdout);
   if (!res.ok && res.step === 'khong-doc-duoc-ket-qua' && r.error) res.note = r.error;
   return res;
 }
 
 // Đóng êm cửa sổ (WindowPattern.Close), chờ cửa sổ biến mất và Chrome nhả file dữ liệu của profile (tối đa waitMs). KHÔNG diệt tiến trình.
-async function closeProfileWindow({ profileDir, userDataDir, profilePath, hwnd, waitMs = 30000 }) {
-  const res = await runAction({ action: 'close', hwnd, userDataDir, timeoutMs: 30000 });
+async function closeProfileWindow({ profileDir, userDataDir, profilePath, hwnd, waitMs = 30000, onStep }) {
+  if (typeof onStep === 'function') onStep('dong-chrome');
+  const res = await runAction({ action: 'close', hwnd, userDataDir, timeoutMs: 30000, onStep });
   if (!res.ok) return { closed: false, note: res.step + ': ' + res.note };
   const end = Date.now() + waitMs;
   while (Date.now() < end) {
@@ -673,6 +742,7 @@ async function closeProfileWindow({ profileDir, userDataDir, profilePath, hwnd, 
 async function runOnChrome(opts) {
   const o = Object.assign({ closeWhenOpenedByUs: true, timeoutMs: 90000, openWaitMs: 20000 }, opts || {});
   if (!['install', 'reload', 'remove', 'remove-dups'].includes(o.action)) return { ok: false, step: 'tham-so-sai', verified: false, note: 'Thao tác không hợp lệ', wasOpen: false, closed: false };
+  if (typeof o.onStep === 'function') o.onStep('mo-chrome');
   let win = await findProfileWindow(o.profileDir, o.userDataDir);
   const wasOpen = !!win;
   if (!win) {
@@ -685,10 +755,10 @@ async function runOnChrome(opts) {
     if (!win) return { ok: false, step: 'khong-thay-cua-so', verified: false, note: 'Không thấy cửa sổ Chrome sau ' + Math.round(o.openWaitMs / 1000) + ' giây', wasOpen, closed: false };
     await sleep(2000);   // để Chrome và tiện ích khởi động xong (tiện ích Claude mở tab riêng)
   }
-  const res = await runAction({ action: o.action, hwnd: win.hwnd, folder: o.folder, extName: o.extName, extId: o.extId, expectVersion: o.expectVersion, dupIds: o.dupIds, userDataDir: o.userDataDir, timeoutMs: o.timeoutMs });
+  const res = await runAction({ action: o.action, hwnd: win.hwnd, folder: o.folder, extName: o.extName, extId: o.extId, expectVersion: o.expectVersion, dupIds: o.dupIds, userDataDir: o.userDataDir, timeoutMs: o.timeoutMs, onStep: o.onStep });
   let closed = false;
   if (!wasOpen && o.closeWhenOpenedByUs) {
-    const c = await closeProfileWindow({ profileDir: o.profileDir, userDataDir: o.userDataDir, profilePath: o.profilePath, hwnd: win.hwnd });
+    const c = await closeProfileWindow({ profileDir: o.profileDir, userDataDir: o.userDataDir, profilePath: o.profilePath, hwnd: win.hwnd, onStep: o.onStep });
     closed = c.closed;
     if (!c.closed && c.note) res.note = (res.note ? res.note + ' | ' : '') + c.note;
   }
@@ -696,8 +766,8 @@ async function runOnChrome(opts) {
 }
 
 module.exports = {
-  ACTIONS, CLAUDE_TAB_PATTERNS, VERSION_LABELS, ID_RE, extractIdsFromTexts,
-  psQuote, parseUserDataDirArg, isDefaultUserDataDir, defaultUserDataDir, buildAutomationScript, parseResultLine, encodePowerShell,
+  ACTIONS, CLAUDE_TAB_PATTERNS, VERSION_LABELS, STEP_LABELS, ID_RE, extractIdsFromTexts,
+  psQuote, parseUserDataDirArg, isDefaultUserDataDir, defaultUserDataDir, buildAutomationScript, parseResultLine, parseStepLine, encodePowerShell,
   runScript, pickProfileWindow, findProfileWindow, waitForWindow, spawnChrome,
   runAction, closeProfileWindow, runOnChrome,
 };
