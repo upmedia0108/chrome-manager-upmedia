@@ -14,6 +14,11 @@ let lastScan = { machineCount: 0, missing: [] }; // kết quả so sánh "Chrome
 
 // ── Changelog — lịch sử phiên bản (mới nhất lên đầu) ──────
 const CHANGELOG = [
+  { v: '1.11.16', items: [
+    'Gói tiện ích thử nghiệm có thêm nút bấm đúng biểu tượng tiện ích cho các Chrome đã lọc và đã cài gói; chạy lần lượt từng Chrome để popup không tự đóng do chuyển cửa sổ',
+    'Có thể chọn 1–10 lần bấm, khoảng cách 3–120 giây và giữ Chrome mở sau khi xong. Mặc định bấm 2 lần cách nhau 10 giây, dự kiến 35 giây mỗi Chrome',
+    'Trước mỗi lần bấm, app kiểm tra đúng một biểu tượng cùng tên và xác nhận phần tử tại điểm bấm; bảng tiến độ ghi popup mở, không thấy popup hoặc không đọc được cho từng lần',
+  ] },
   { v: '1.11.15', items: [
     'Gói tiện ích thử nghiệm nay có thanh tiến trình, phần trăm, bước đang làm, thời gian đã chạy và thời gian còn lại ước tính cho từng lượt chạy',
     'Khung tiến trình luôn nổi ở góc dưới phải, nhắc không dùng chuột và bàn phím; xong có tổng kết, thông báo Windows và nháy biểu tượng trên thanh tác vụ',

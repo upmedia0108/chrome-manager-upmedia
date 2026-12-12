@@ -16,10 +16,11 @@ const path = require('path');
 const { spawn } = require('child_process');
 const chromeWindows = require('./chromeWindows');
 
-const ACTIONS = ['install', 'reload', 'remove', 'remove-dups', 'close'];
+const ACTIONS = ['install', 'reload', 'remove', 'remove-dups', 'click-icon', 'close'];
 const ID_RE = /^[a-p]{32}$/;
 // Nhãn "Phiên bản" trên trang chi tiết (đổi theo ngôn ngữ giao diện của Chrome) — thêm ngôn ngữ khác ở đây
 const VERSION_LABELS = ['Version', 'Phiên bản'];
+const PIN_LABELS = ['Pin to toolbar', 'Ghim vào thanh công cụ'];
 // Tab do tiện ích Claude tự mở khi tạo Chrome — đóng trước mỗi bước (khớp theo phần tên tab, không phân biệt hoa thường)
 const CLAUDE_TAB_PATTERNS = ['Claude.ai'];
 const STEP_LABELS = Object.freeze({
@@ -32,6 +33,18 @@ const STEP_LABELS = Object.freeze({
   go: 'Gỡ tiện ích',
   'quet-ban-trung': 'Quét bản trùng tên',
   'go-ban-trung': 'Gỡ bản trùng tên',
+  'ghim-bieu-tuong': 'Ghim biểu tượng tiện ích',
+  cho: 'Chờ giữa các lần bấm',
+  'bam-lan-1': 'Bấm biểu tượng lần 1',
+  'bam-lan-2': 'Bấm biểu tượng lần 2',
+  'bam-lan-3': 'Bấm biểu tượng lần 3',
+  'bam-lan-4': 'Bấm biểu tượng lần 4',
+  'bam-lan-5': 'Bấm biểu tượng lần 5',
+  'bam-lan-6': 'Bấm biểu tượng lần 6',
+  'bam-lan-7': 'Bấm biểu tượng lần 7',
+  'bam-lan-8': 'Bấm biểu tượng lần 8',
+  'bam-lan-9': 'Bấm biểu tượng lần 9',
+  'bam-lan-10': 'Bấm biểu tượng lần 10',
   'dong-chrome': 'Đóng Chrome',
 });
 
@@ -59,6 +72,8 @@ Add-Type -Namespace UPMExt -Name W -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
 [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int n);
 [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr extra);
 '@
 }
 $AE = [System.Windows.Automation.AutomationElement]
@@ -415,6 +430,113 @@ function Do-RemoveDups($w) {
   $script:Res = @{ ok = ($failed -eq 0); step = 'go-ban-trung'; verified = ($failed -eq 0); note = ('da go ' + $removed.Count + ', bo qua ' + $skipped.Count) }
 }
 # Chốt chặn hồ sơ: dòng lệnh tiến trình sở hữu cửa sổ phải đúng user-data-dir mong đợi (không đoán, không đọc được thì dừng)
+# Bấm đúng biểu tượng tiện ích đã ghim. Không dùng InvokePattern trên ToolbarActionView và không thao tác trong popup.
+function Snapshot-DocumentRuntimeIds($w) {
+  try {
+    $ids = @{}
+    $procId = $w.Current.ProcessId
+    $topCond = New-Object $PC($AE::ProcessIdProperty, $procId)
+    $documentCond = New-Object $PC($AE::ControlTypeProperty, $CT::Document)
+    foreach ($topWin in $AE::RootElement.FindAll($TS::Children, $topCond)) {
+      foreach ($documentEl in $topWin.FindAll($TS::Descendants, $documentCond)) {
+        $runtimeId = (($documentEl.GetRuntimeId()) -join '.')
+        if ($runtimeId) { $ids[$runtimeId] = $true }
+      }
+    }
+    return @{ ok = $true; ids = $ids }
+  } catch { return @{ ok = $false; ids = @{} } }
+}
+function Find-NewPopupDocument($w, $before, $iconRect) {
+  if (-not $before.ok) { return @{ open = $null; title = '' } }
+  try {
+    $procId = $w.Current.ProcessId
+    $topCond = New-Object $PC($AE::ProcessIdProperty, $procId)
+    $documentCond = New-Object $PC($AE::ControlTypeProperty, $CT::Document)
+    $regionLeft = $iconRect.X - 500
+    $regionRight = $iconRect.X + $iconRect.Width + 500
+    $regionTop = $iconRect.Y + $iconRect.Height
+    $regionBottom = $regionTop + 700
+    $end = (Get-Date).AddSeconds(3)
+    while ((Get-Date) -lt $end) {
+      foreach ($topWin in $AE::RootElement.FindAll($TS::Children, $topCond)) {
+        foreach ($documentEl in $topWin.FindAll($TS::Descendants, $documentCond)) {
+          $runtimeId = (($documentEl.GetRuntimeId()) -join '.')
+          if (-not $runtimeId -or $before.ids.ContainsKey($runtimeId)) { continue }
+          $documentRect = $documentEl.Current.BoundingRectangle
+          $intersects = ($documentRect.Width -gt 0 -and $documentRect.Height -gt 0 -and
+            $documentRect.X -lt $regionRight -and ($documentRect.X + $documentRect.Width) -gt $regionLeft -and
+            $documentRect.Y -lt $regionBottom -and ($documentRect.Y + $documentRect.Height) -gt $regionTop)
+          if ($intersects) {
+            $popupTitle = [string]$documentEl.Current.Name
+            if ($popupTitle.Length -gt 80) { $popupTitle = $popupTitle.Substring(0, 80) }
+            return @{ open = $true; title = $popupTitle }
+          }
+        }
+      }
+      Start-Sleep -Milliseconds 200
+    }
+    return @{ open = $false; title = '' }
+  } catch { return @{ open = $null; title = '' } }
+}
+function Ensure-Pinned($w) {
+  $pinButton = $null
+  foreach ($buttonEl in $w.FindAll($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, $CT::Button)))) {
+    if ($pinLabels -contains [string]$buttonEl.Current.Name) { $pinButton = $buttonEl; break }
+  }
+  if (-not $pinButton) { Fail 'khong-thay-nut-ghim' 'Khong thay nut ghim bieu tuong tren trang chi tiet' }
+  if ((Toggle-State $pinButton) -eq 'Off') {
+    Write-Output 'UPMSTEP|ghim-bieu-tuong'
+    if (-not (Do-Invoke $pinButton)) { Fail 'khong-ghim-duoc-bieu-tuong' 'Khong bat duoc nut ghim bieu tuong' }
+    Start-Sleep -Milliseconds 800
+    if ((Toggle-State $pinButton) -eq 'Off') { Fail 'khong-ghim-duoc-bieu-tuong' 'Nut ghim van dang tat' }
+  }
+}
+function Find-ToolbarIcon($w) {
+  $iconMatches = @()
+  foreach ($toolbarEl in $w.FindAll($TS::Descendants, (New-Object $PC($AE::ClassNameProperty, 'ToolbarActionView')))) {
+    if ($toolbarEl.Current.Name -eq $extName) { $iconMatches += $toolbarEl }
+  }
+  if ($iconMatches.Count -ne 1) { Fail 'bieu-tuong-khac-1' ('Tim thay ' + $iconMatches.Count + ' bieu tuong cung ten') }
+  return $iconMatches[0]
+}
+function Do-ClickIcon($w) {
+  Write-Output 'UPMSTEP|mo-trang'
+  if (-not (Open-Detail $w $extId)) { Fail 'khong-co-tien-ich' ('Chrome nay khong co tien ich ma ' + $extId) }
+  Ensure-Pinned $w
+  Send-Safe '^t'
+  Start-Sleep -Milliseconds 500
+  Go-Url $w 'chrome://newtab'
+  Start-Sleep -Milliseconds 1000
+  $clickRows = New-Object System.Collections.ArrayList
+  for ($clickNo = 1; $clickNo -le $clickCount; $clickNo++) {
+    Write-Output ('UPMSTEP|bam-lan-' + $clickNo)
+    Focus-Win
+    $iconEl = Find-ToolbarIcon $w
+    $iconRect = $iconEl.Current.BoundingRectangle
+    $pointX = [int]($iconRect.X + $iconRect.Width / 2)
+    $pointY = [int]($iconRect.Y + $iconRect.Height / 2)
+    $atPoint = $AE::FromPoint((New-Object System.Windows.Point($pointX, $pointY)))
+    if ($atPoint.Current.ClassName -ne 'ToolbarActionView' -or $atPoint.Current.Name -ne $extName) {
+      Fail 'diem-bam-khong-khop' 'Phan tu tai tam bieu tuong khong khop ten va lop can bam'
+    }
+    $documentsBefore = Snapshot-DocumentRuntimeIds $w
+    $clickStarted = Get-Date
+    [void][UPMExt.W]::SetCursorPos($pointX, $pointY)
+    Start-Sleep -Milliseconds 100
+    [UPMExt.W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+    [UPMExt.W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+    $popupResult = Find-NewPopupDocument $w $documentsBefore $iconRect
+    [void]$clickRows.Add(@{ at = $clickStarted.ToUniversalTime().ToString('o'); popupOpen = $popupResult.open; popupTitle = $popupResult.title })
+    if ($clickNo -lt $clickCount) {
+      Write-Output 'UPMSTEP|cho'
+      $remainMs = $intervalValue - [int]((Get-Date) - $clickStarted).TotalMilliseconds
+      if ($remainMs -gt 0) { Start-Sleep -Milliseconds $remainMs }
+    }
+  }
+  Write-Output 'UPMSTEP|kiem-lai'
+  $script:Res = @{ ok = $true; step = 'bam-bieu-tuong'; verified = $true; clicks = @($clickRows); note = '' }
+}
+
 function Norm-Path([string]$p) { return ($p -replace '"', '' -replace "'", '' -replace '/', '\').TrimEnd('\').ToLowerInvariant() }
 # Đọc --user-data-dir từ dòng lệnh (cùng logic với parseUserDataDirArg trong JS): 3 dạng
 #   --user-data-dir="D:\a b\ud"   "--user-data-dir=D:\a b\ud"   --user-data-dir=D:\ab\ud
@@ -470,6 +592,7 @@ try {
     'reload'  { Do-Reload $win }
     'remove'  { Do-Remove $win }
     'remove-dups' { Do-RemoveDups $win }
+    'click-icon' { Do-ClickIcon $win }
     'close'   { Do-Close $win }
     default   { Fail 'thao-tac-la' $action }
   }
@@ -489,12 +612,23 @@ function isDefaultUserDataDir(userDataDir, defaultDir = defaultUserDataDir()) {
   return !String(userDataDir || '').trim() || normPath(userDataDir) === normPath(defaultDir);
 }
 
-function buildAutomationScript({ action, hwnd, folder = '', extName = '', extId = '', expectVersion = '', dupIds = [], claudePatterns = CLAUDE_TAB_PATTERNS, userDataDir = '', defaultUserDataDir: defDir } = {}) {
+function normalizeClickOptions(options = {}) {
+  const clicks = options.clicks === undefined ? 2 : Number(options.clicks);
+  const intervalMs = options.intervalMs === undefined ? 10000 : Number(options.intervalMs);
+  if (!Number.isInteger(clicks) || clicks < 1 || clicks > 10) throw new Error('Số lần bấm phải từ 1 đến 10');
+  if (!Number.isInteger(intervalMs) || intervalMs < 3000 || intervalMs > 120000) throw new Error('Khoảng cách phải từ 3000 đến 120000 ms');
+  return { clicks, intervalMs, keepOpen: options.keepOpen === true };
+}
+
+function buildAutomationScript({ action, hwnd, folder = '', extName = '', extId = '', expectVersion = '', dupIds = [], clicks = 2, intervalMs = 10000, claudePatterns = CLAUDE_TAB_PATTERNS, userDataDir = '', defaultUserDataDir: defDir } = {}) {
   if (!ACTIONS.includes(action)) throw new Error('Thao tác không hợp lệ: ' + action);
   if (!/^\d{1,19}$/.test(String(hwnd)) || /^0+$/.test(String(hwnd))) throw new Error('hwnd không hợp lệ');
   if (action === 'install' && !String(folder).trim()) throw new Error('Thiếu thư mục gói');
-  if ((action === 'install' || action === 'reload' || action === 'remove' || action === 'remove-dups') && !String(extName).trim()) throw new Error('Thiếu tên tiện ích');
-  if (['install', 'reload', 'remove', 'remove-dups'].includes(action) && !ID_RE.test(String(extId))) throw new Error('Mã tiện ích không hợp lệ (cần 32 ký tự a-p)');
+  if (['install', 'reload', 'remove', 'remove-dups', 'click-icon'].includes(action) && !String(extName).trim()) throw new Error('Thiếu tên tiện ích');
+  if (['install', 'reload', 'remove', 'remove-dups', 'click-icon'].includes(action) && !ID_RE.test(String(extId))) throw new Error('Mã tiện ích không hợp lệ (cần 32 ký tự a-p)');
+  const clickOpts = normalizeClickOptions({ clicks, intervalMs });
+  const clickCount = clickOpts.clicks;
+  const intervalValue = clickOpts.intervalMs;
   const dups = Array.isArray(dupIds) ? dupIds.map(String) : [];
   for (const d of dups) {
     if (!ID_RE.test(d)) throw new Error('Mã bản trùng không hợp lệ');
@@ -514,6 +648,9 @@ function buildAutomationScript({ action, hwnd, folder = '', extName = '', extId 
     `$expectVersion = ${psQuote(expectVersion)}`,
     `$dupIds = @(${dups.map(psQuote).join(',')})`,
     `$verLabels = @(${VERSION_LABELS.map(psQuote).join(',')})`,
+    `$pinLabels = @(${PIN_LABELS.map(psQuote).join(',')})`,
+    `$clickCount = ${clickCount}`,
+    `$intervalValue = ${intervalValue}`,
     `$udExpect = ${psQuote(udExpect)}`,
     `$udDefault = ${psQuote(dDir)}`,
     PS_BODY.trim(),
@@ -549,6 +686,10 @@ function parseResultLine(stdout) {
         if (o.removed !== undefined) res.removed = arr(o.removed).filter(x => ID_RE.test(x));
         if (o.skipped !== undefined) res.skipped = arr(o.skipped);
         if (o.scanNote) res.scanNote = String(o.scanNote);
+        if (o.clicks !== undefined) res.clicks = (Array.isArray(o.clicks) ? o.clicks : [o.clicks]).map(x => ({
+          at: String((x && x.at) || ''), popupOpen: x && typeof x.popupOpen === 'boolean' ? x.popupOpen : null,
+          popupTitle: String((x && x.popupTitle) || '').slice(0, 80),
+        }));
         return res;
       }
     } catch { /* thử dòng trước */ }
@@ -709,9 +850,9 @@ function spawnChrome({ chromePath, userDataDir, profileDir }) {
 }
 
 // Chạy 1 thao tác trên cửa sổ đã biết hwnd → { ok, step, verified, note }
-async function runAction({ action, hwnd, folder, extName, extId, expectVersion, dupIds, userDataDir, timeoutMs = 90000, onStep }) {
+async function runAction({ action, hwnd, folder, extName, extId, expectVersion, dupIds, clicks, intervalMs, userDataDir, timeoutMs = 90000, onStep }) {
   let script;
-  try { script = buildAutomationScript({ action, hwnd, folder, extName, extId, expectVersion, dupIds, userDataDir }); }
+  try { script = buildAutomationScript({ action, hwnd, folder, extName, extId, expectVersion, dupIds, clicks, intervalMs, userDataDir }); }
   catch (e) { return { ok: false, step: 'tham-so-sai', verified: false, note: e.message }; }
   const r = await runScript(script, { timeoutMs, onStep });
   const res = parseResultLine(r.stdout);
@@ -740,8 +881,8 @@ async function closeProfileWindow({ profileDir, userDataDir, profilePath, hwnd, 
 //          closeWhenOpenedByUs = true, timeoutMs = 90000, openWaitMs = 20000, profilePath? (để chờ Chrome nhả file khi đóng) }
 //  → { ok, step, verified, note, wasOpen, closed }
 async function runOnChrome(opts) {
-  const o = Object.assign({ closeWhenOpenedByUs: true, timeoutMs: 90000, openWaitMs: 20000 }, opts || {});
-  if (!['install', 'reload', 'remove', 'remove-dups'].includes(o.action)) return { ok: false, step: 'tham-so-sai', verified: false, note: 'Thao tác không hợp lệ', wasOpen: false, closed: false };
+  const o = Object.assign({ closeWhenOpenedByUs: true, timeoutMs: 90000, openWaitMs: 20000, clicks: 2, intervalMs: 10000 }, opts || {});
+  if (!['install', 'reload', 'remove', 'remove-dups', 'click-icon'].includes(o.action)) return { ok: false, step: 'tham-so-sai', verified: false, note: 'Thao tác không hợp lệ', wasOpen: false, closed: false };
   if (typeof o.onStep === 'function') o.onStep('mo-chrome');
   let win = await findProfileWindow(o.profileDir, o.userDataDir);
   const wasOpen = !!win;
@@ -755,8 +896,9 @@ async function runOnChrome(opts) {
     if (!win) return { ok: false, step: 'khong-thay-cua-so', verified: false, note: 'Không thấy cửa sổ Chrome sau ' + Math.round(o.openWaitMs / 1000) + ' giây', wasOpen, closed: false };
     await sleep(2000);   // để Chrome và tiện ích khởi động xong (tiện ích Claude mở tab riêng)
   }
-  const res = await runAction({ action: o.action, hwnd: win.hwnd, folder: o.folder, extName: o.extName, extId: o.extId, expectVersion: o.expectVersion, dupIds: o.dupIds, userDataDir: o.userDataDir, timeoutMs: o.timeoutMs, onStep: o.onStep });
+  const res = await runAction({ action: o.action, hwnd: win.hwnd, folder: o.folder, extName: o.extName, extId: o.extId, expectVersion: o.expectVersion, dupIds: o.dupIds, clicks: o.clicks, intervalMs: o.intervalMs, userDataDir: o.userDataDir, timeoutMs: o.timeoutMs, onStep: o.onStep });
   let closed = false;
+  if (o.action === 'click-icon') await sleep(3000);
   if (!wasOpen && o.closeWhenOpenedByUs) {
     const c = await closeProfileWindow({ profileDir: o.profileDir, userDataDir: o.userDataDir, profilePath: o.profilePath, hwnd: win.hwnd, onStep: o.onStep });
     closed = c.closed;
@@ -766,8 +908,8 @@ async function runOnChrome(opts) {
 }
 
 module.exports = {
-  ACTIONS, CLAUDE_TAB_PATTERNS, VERSION_LABELS, STEP_LABELS, ID_RE, extractIdsFromTexts,
-  psQuote, parseUserDataDirArg, isDefaultUserDataDir, defaultUserDataDir, buildAutomationScript, parseResultLine, parseStepLine, encodePowerShell,
+  ACTIONS, CLAUDE_TAB_PATTERNS, VERSION_LABELS, PIN_LABELS, STEP_LABELS, ID_RE, extractIdsFromTexts,
+  psQuote, parseUserDataDirArg, isDefaultUserDataDir, defaultUserDataDir, normalizeClickOptions, buildAutomationScript, parseResultLine, parseStepLine, encodePowerShell,
   runScript, pickProfileWindow, findProfileWindow, waitForWindow, spawnChrome,
   runAction, closeProfileWindow, runOnChrome,
 };

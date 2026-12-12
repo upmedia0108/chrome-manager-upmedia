@@ -93,7 +93,7 @@ contextBridge.exposeInMainWorld('app', {
   devPkgImport: (kind) => ipcRenderer.invoke('dev-pkg-import', kind),
   devPkgUpdate: (slug, kind) => ipcRenderer.invoke('dev-pkg-update', slug, kind),
   devPkgDelete: (slug, force) => ipcRenderer.invoke('dev-pkg-delete', slug, force),
-  devPkgRun: (slug, action, dirs) => ipcRenderer.invoke('dev-pkg-run', slug, action, dirs),
+  devPkgRun: (slug, action, dirs, options) => ipcRenderer.invoke('dev-pkg-run', slug, action, dirs, options),
   devPkgStop: () => ipcRenderer.invoke('dev-pkg-stop'),
   onDevPkgProgress: (cb) => ipcRenderer.on('dev-pkg-progress', (_, d) => cb(d)),
 });

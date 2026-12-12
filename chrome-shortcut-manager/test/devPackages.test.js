@@ -386,11 +386,11 @@ test('buildAutomationScript: Scan-Dups dùng cùng regex, ghi scanNote khi khôn
 // ── Biến PowerShell không được che biến cấp script (PowerShell không phân biệt hoa thường, phạm vi động) ──
 test('script sinh ra: không biến cục bộ nào trùng tên (không phân biệt hoa thường) với biến cấp script', () => {
   const s = ea.buildAutomationScript({ action: 'remove-dups', hwnd: '1', extName: 'x', extId: ID_A, dupIds: [ID_B] });
-  const names = ['UpmHwnd', 'hwndNum', 'action', 'folder', 'extName', 'extId', 'expectVersion', 'dupIds', 'claudePats', 'udExpect', 'udDefault',
+  const names = ['UpmHwnd', 'hwndNum', 'action', 'folder', 'extName', 'extId', 'expectVersion', 'dupIds', 'claudePats', 'pinLabels', 'clickCount', 'intervalValue', 'udExpect', 'udDefault',
     'AE', 'TS', 'PC', 'CT', 'VP', 'IP', 'TP', 'WP', 'H', 'verLabels', 'mdcCond', 'Res', 'Extra'];
   const lines = s.split('\n');
   const bodyStart = lines.findIndex(l => l.startsWith('$ErrorActionPreference'));
-  const initOk = /^\$(script:)?(hwndNum|action|folder|extName|extId|expectVersion|dupIds|claudePats|verLabels|udExpect|udDefault|AE|TS|PC|CT|VP|IP|TP|WP|UpmHwnd|Res|Extra|mdcCond) = /;
+  const initOk = /^\$(script:)?(hwndNum|action|folder|extName|extId|expectVersion|dupIds|claudePats|pinLabels|clickCount|intervalValue|verLabels|udExpect|udDefault|AE|TS|PC|CT|VP|IP|TP|WP|UpmHwnd|Res|Extra|mdcCond) = /;
   const alt = names.join('|');
   const bad = [];
   lines.forEach((l, i) => {
@@ -412,6 +412,71 @@ test('parseStepLine: chỉ nhận mã UPMSTEP đã biết và có nhãn tiếng 
   assert.strictEqual(ea.STEP_LABELS['dong-chrome'], 'Đóng Chrome');
   assert.strictEqual(ea.parseStepLine('UPMSTEP|khong-biet'), null);
   assert.strictEqual(ea.parseStepLine('nhiễu'), null);
+});
+
+// ── Phiếu 4e: bấm đúng biểu tượng tiện ích ───────────────
+test('click-icon: mặc định và giới hạn tham số clicks, intervalMs', () => {
+  assert.deepStrictEqual(ea.normalizeClickOptions(), { clicks: 2, intervalMs: 10000, keepOpen: false });
+  assert.deepStrictEqual(ea.normalizeClickOptions({ clicks: '10', intervalMs: '120000', keepOpen: true }), { clicks: 10, intervalMs: 120000, keepOpen: true });
+  for (const clicks of [0, 11, 1.5, 'x']) assert.throws(() => ea.normalizeClickOptions({ clicks, intervalMs: 10000 }));
+  for (const intervalMs of [2999, 120001, 3.5, 'x']) assert.throws(() => ea.normalizeClickOptions({ clicks: 2, intervalMs }));
+});
+
+test('click-icon: script ghim theo nhãn, kiểm FromPoint trước mouse_event và không Invoke ToolbarActionView', () => {
+  const s = ea.buildAutomationScript({ action: 'click-icon', hwnd: '1', extName: 'Kiểm hạn mức', extId: ID_A });
+  assert.ok(s.includes("$pinLabels = @('Pin to toolbar','Ghim vào thanh công cụ')"));
+  assert.ok(s.includes("'click-icon' { Do-ClickIcon $win }"));
+  assert.ok(s.includes("Fail 'khong-co-tien-ich'"));
+  assert.ok(s.includes("Fail 'bieu-tuong-khac-1'"));
+  assert.ok(s.includes("Fail 'diem-bam-khong-khop'"));
+  const clickBlock = s.slice(s.indexOf('function Find-ToolbarIcon'), s.indexOf('function Norm-Path'));
+  assert.ok(clickBlock.indexOf('$AE::FromPoint') < clickBlock.indexOf('[UPMExt.W]::mouse_event'));
+  assert.ok(!/ToolbarActionView[\s\S]{0,500}\.Invoke\(/.test(clickBlock));
+  assert.ok(clickBlock.includes("Go-Url $w 'chrome://newtab'"));
+});
+
+test('click-icon: snapshots Document RuntimeId before click and finds only a new nearby Document', () => {
+  const s = ea.buildAutomationScript({ action: 'click-icon', hwnd: '1', extName: 'Kiểm hạn mức', extId: ID_A });
+  const popupBlock = s.slice(s.indexOf('function Snapshot-DocumentRuntimeIds'), s.indexOf('function Ensure-Pinned'));
+  const clickBlock = s.slice(s.indexOf('function Do-ClickIcon'), s.indexOf('function Norm-Path'));
+  assert.ok(popupBlock.includes('$documentEl.GetRuntimeId()'));
+  assert.ok(popupBlock.includes('$CT::Document'));
+  assert.ok(popupBlock.includes('$TS::Descendants'));
+  assert.ok(!popupBlock.includes('$TS::Subtree'));
+  assert.ok(!popupBlock.includes('NativeWindowHandle'));
+  assert.ok(popupBlock.includes('$iconRect.X - 500'));
+  assert.ok(popupBlock.includes('$regionTop + 700'));
+  assert.ok(popupBlock.includes('AddSeconds(3)'));
+  assert.ok(clickBlock.indexOf('Snapshot-DocumentRuntimeIds $w') < clickBlock.indexOf('[UPMExt.W]::mouse_event'));
+});
+
+test('click-icon: có nhãn bước và kết quả clicks giữ popupOpen true/false/null', () => {
+  for (const code of ['mo-trang', 'ghim-bieu-tuong', 'bam-lan-1', 'cho', 'bam-lan-2', 'kiem-lai']) {
+    assert.strictEqual(typeof ea.STEP_LABELS[code], 'string', code);
+  }
+  const r = ea.parseResultLine(JSON.stringify({ ok: true, step: 'bam-bieu-tuong', clicks: [
+    { at: 'a', popupOpen: true, popupTitle: 'Popup kiểm hạn mức' },
+    { at: 'b', popupOpen: false },
+    { at: 'c', popupOpen: 'unknown', popupTitle: 'x'.repeat(100) },
+  ] }));
+  assert.deepStrictEqual(r.clicks, [
+    { at: 'a', popupOpen: true, popupTitle: 'Popup kiểm hạn mức' },
+    { at: 'b', popupOpen: false, popupTitle: '' },
+    { at: 'c', popupOpen: null, popupTitle: 'x'.repeat(80) },
+  ]);
+});
+
+test('click-icon: IPC/UI truyền tùy chọn, chạy tuần tự dùng ETA 35 giây và chỉ đóng Chrome do app mở khi không giữ', () => {
+  const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const preloadSource = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
+  const uiSource = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'devPkgUi.js'), 'utf8');
+  assert.ok(mainSource.includes("options = extAutomation.normalizeClickOptions(rawOptions)"));
+  assert.ok(mainSource.includes("closeWhenOpenedByUs: action === 'click-icon' ? !options.keepOpen : true"));
+  assert.ok(mainSource.includes("action === 'click-icon' && doneDurationsMs.length === 0"));
+  assert.ok(mainSource.includes('35000 - currentElapsedMs'));
+  assert.ok(preloadSource.includes("devPkgRun: (slug, action, dirs, options)"));
+  assert.ok(uiSource.includes('min="3" max="120" value="10"'));
+  assert.ok(uiSource.includes('installedFilteredDirs(pkg)'));
 });
 
 test('script tự động hóa: có đủ bước theo thao tác và JSON vẫn là dòng cuối', () => {

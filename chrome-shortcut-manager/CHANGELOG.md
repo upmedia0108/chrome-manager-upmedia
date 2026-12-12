@@ -2,6 +2,14 @@
 
 Tất cả thay đổi theo từng phiên bản.
 
+## v1.11.16
+- **Bấm biểu tượng tiện ích cho nhóm Chrome đã lọc** (phiếu 4e).
+  - Gói tiện ích thử nghiệm có nút "Bấm biểu tượng cho N Chrome đã cài"; N chỉ gồm các Chrome đang lọc có trạng thái `da-cai` với gói. Chạy lần lượt từng Chrome, Chrome khóa bị bỏ qua.
+  - Hộp xác nhận cho chọn 1–10 lần bấm, khoảng cách 3–120 giây và giữ Chrome mở. Mặc định bấm 2 lần cách nhau 10 giây; ETA mặc định 35 giây/Chrome.
+  - Thao tác `click-icon` mở trang chi tiết theo mã, ghim biểu tượng nếu cần, mở tab mới, yêu cầu đúng một `ToolbarActionView` cùng tên và dùng `FromPoint` xác nhận lại trước khi phát chuột trái thật. Không dùng `InvokePattern` cho biểu tượng và không thao tác trong popup.
+  - Mỗi lần bấm chờ 2 giây rồi ghi `popupOpen` bằng cách chỉ quét các cửa sổ cấp cao cùng ProcessId. Kết quả từng Chrome ghi rõ popup mở, không thấy popup hoặc không đọc được.
+  - Chrome do app mở chờ thêm 3 giây rồi đóng êm, trừ khi chọn giữ mở; Chrome đang mở sẵn giữ nguyên. Luồng cài, tải lại, gỡ và gỡ bản trùng không đổi.
+
 ## v1.11.15
 - **Tiến trình trực quan cho gói tiện ích thử nghiệm** (phiếu 4d).
   - PowerShell phát các bước `UPMSTEP` trong khi vẫn giữ JSON kết quả ở dòng cuối; Node đọc stdout theo dòng và chuyển bước hiện tại cho giao diện, không đổi cơ chế chọn hồ sơ, kiểm mã hay xác nhận thao tác.
