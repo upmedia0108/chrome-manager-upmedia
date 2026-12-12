@@ -2,6 +2,10 @@
 
 Tất cả thay đổi theo từng phiên bản.
 
+## v2.3.0
+- Bản cài cập nhật được ký số (Ed25519). App kiểm chữ ký mỗi lần tải bản mới và ghi kết quả vào nhật ký; giai đoạn này chưa chặn cài. Cách dùng không đổi.
+  - Kỹ thuật (phiếu ucp-2b, giai đoạn 1): CI build ra Release nháp, `scripts/ky-ban-phat-hanh.js` ký thông điệp `ucp-ban-cai-v1\n<version>\n<tên tệp Setup>\n<sha512>` bằng khóa riêng ở Secret `UCP_KHOA_KY_ED25519`, tự kiểm lại bằng khóa công khai nhúng trong app, nối khối `ucpChuKy` vào cuối `latest.yml`, rồi tải `latest.yml` đã ký lên và công khai Release. `build.publish` có `publisherName: ["UP Media"]` để electron-updater gọi hàm kiểm của app (`core/cap-nhat.js` gán `autoUpdater.verifyUpdateCodeSignature`; không phải chứng thư Windows, build không ký Authenticode). Kết quả kiểm (`dung`, `thieu-chu-ky`, `khoa-la`, `sai-chu-ky`, `loi`) ghi vào `nhat-ky/ucp.log` và kho trạng thái `cap-nhat/lan-kiem-cuoi`; hàm luôn cho cài (`CHAN_KHI_SAI_CHU_KY = false`). Tự cập nhật tách khỏi `main.js` sang `core/cap-nhat.js`. Lõi chữ ký: `core/chu-ky-cap-nhat.js` (chỉ `crypto`, `fs`). Tạo khóa: `scripts/tao-khoa-ky.js --ra <tệp ngoài kho>`. Không thêm kênh IPC.
+
 ## v2.2.0
 - Máy chủ có nút "Hạn mức hsa" ở thanh trên: xem bảng hạn mức hsa ngay trong app (nút "Làm mới"), mở bảng hsa ở rìa màn hình khi đang tắt. Máy con không có nút này.
   - Kỹ thuật (phiếu ucp-3): mô-đun mới `modules/han-muc/` (`vaiTro: ["may-chu"]`), 3 kênh `han-muc-trang-thai`, `han-muc-doc`, `han-muc-mo-bang`. Không chép logic hsa: chạy `bang_han_muc.py --in` bằng tiến trình con (hết hạn 60 giây, diệt cây tiến trình khi quá hạn, chặn chạy chồng), nhật ký chỉ ghi số dòng, thời gian, mã thoát. Mở bảng qua lối tắt Startup bằng `explorer.exe` (không mang quyền Administrator); thiếu lối tắt mà app đang chạy Administrator thì từ chối. Giao diện `renderer/hanMucUi.js` đưa chữ bằng `textContent`.

@@ -55,14 +55,38 @@ jobs:
       - name: Run tests
         run: npm test
 
-      # ── 6. Build .exe + tự publish lên GitHub Releases ────────
-      # electron-builder tạo Release (kèm latest.yml) để app tự cập nhật (electron-updater).
+      # ── 6. Build .exe + tự publish lên GitHub Releases (NHÁP) ──
+      # electron-builder tạo Release NHÁP (releaseType "draft", kèm latest.yml). Máy khách không thấy bản nháp;
+      # chỉ công khai ở bước 8 sau khi ký xong. Bước nào lỗi thì Release còn nháp.
       - name: Build & publish Windows .exe
         run: npx electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # ── 7. (Tùy chọn) Thông báo Telegram — chỉ chạy nếu có secret ──
+      # ── 7. Ký latest.yml bằng Ed25519 (phiếu ucp-2b) ──────────
+      # Khóa riêng ở Secret UCP_KHOA_KY_ED25519; script tự kiểm lại bằng khóa công khai nhúng trong app.
+      - name: Ký bản phát hành
+        working-directory: chrome-shortcut-manager
+        run: node scripts/ky-ban-phat-hanh.js
+        env:
+          UCP_KHOA_KY_ED25519: ${{ secrets.UCP_KHOA_KY_ED25519 }}
+
+      # ── 8. Đưa latest.yml đã ký lên và công khai Release ──────
+      # Tag do electron-builder đặt: v<version> (vPrefixedTagName mặc định).
+      - name: Đưa latest.yml đã ký lên và công khai Release
+        working-directory: chrome-shortcut-manager
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v${{ steps.ver.outputs.version }}"
+          gh release upload $tag dist/latest.yml --clobber --repo "${{ github.repository }}"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          gh release edit $tag --draft=false --latest --target "${{ github.sha }}" --repo "${{ github.repository }}"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Write-Host "Đã công khai Release $tag"
+
+      # ── 9. (Tùy chọn) Thông báo Telegram — chỉ chạy nếu có secret ──
       - name: Notify Telegram
         if: success() && env.TELEGRAM_BOT_TOKEN != ''
         continue-on-error: true

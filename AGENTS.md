@@ -32,7 +32,7 @@ UP Core PM (tên cũ Chrome Manager by UP Media): phần mềm Windows quản l�
 ## 5. Lên bản thật
 - Gộp PR vào `main` có đổi file ngoài tài liệu là phát hành: GitHub Actions đặt version `<major>.<minor>.<số lần chạy>`, chạy `npm test`, build .exe, tạo Release, electron-updater đưa bản mới tới mọi máy đã cài. PR chỉ đổi tài liệu (`**.md`, `.claude/**`) không build (`paths-ignore` trong workflow).
 - PR có build: Claude hỏi Sếp trước khi gộp (một lượt, kèm đề xuất). PR chỉ đổi tài liệu: Claude tự gộp khi kiểm đạt.
-- Trước khi gộp: Claude ghi bản Release đang chạy vào phiếu mục 8. Sau khi gộp: Claude kiểm lần chạy Actions đạt và Release mới có đủ Setup, Portable, `latest.yml`; Sếp nghiệm thu trên một máy; phiếu cập nhật `chrome-shortcut-manager/DEPLOY_STATUS.md`.
+- Trước khi gộp: Claude ghi bản Release đang chạy vào phiếu mục 8. Sau khi gộp: Claude kiểm lần chạy Actions đạt và Release mới có đủ Setup, Portable, `latest.yml`. Release mới phải có khối `ucpChuKy` trong `latest.yml` và không còn nháp. Sếp nghiệm thu trên một máy; phiếu cập nhật `chrome-shortcut-manager/DEPLOY_STATUS.md`.
 - Bản mới hỏng: Claude mở PR hoàn tác (`git revert` commit gộp, nhánh `phieu/<số>-hoan-tac`), gộp ngay rồi báo Sếp. Bản hoàn tác có version cao hơn nên các máy tự cập nhật sang. Không đẩy thẳng `main`.
 - Cổng MCP: Codex chạy `npm run pack` trong `mcp-server/` theo phiếu; Sếp tự tải file `.mcpb` lên Organization settings, Connectors.
 
