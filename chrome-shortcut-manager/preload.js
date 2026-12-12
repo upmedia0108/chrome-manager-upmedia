@@ -82,4 +82,12 @@ contextBridge.exposeInMainWorld('app', {
   warningSet: (target, code, opts) => ipcRenderer.invoke('warning-set', target, code, opts),
   warningsFor: (dirs) => ipcRenderer.invoke('warnings-for', dirs),
   onLocksChanged: (cb) => ipcRenderer.on('locks-changed', () => cb()),
+  // Gói tiện ích thử nghiệm (v1.11.13)
+  devPkgList: () => ipcRenderer.invoke('dev-pkg-list'),
+  devPkgImport: (kind) => ipcRenderer.invoke('dev-pkg-import', kind),
+  devPkgUpdate: (slug, kind) => ipcRenderer.invoke('dev-pkg-update', slug, kind),
+  devPkgDelete: (slug, force) => ipcRenderer.invoke('dev-pkg-delete', slug, force),
+  devPkgRun: (slug, action, dirs) => ipcRenderer.invoke('dev-pkg-run', slug, action, dirs),
+  devPkgStop: () => ipcRenderer.invoke('dev-pkg-stop'),
+  onDevPkgProgress: (cb) => ipcRenderer.on('dev-pkg-progress', (_, d) => cb(d)),
 });

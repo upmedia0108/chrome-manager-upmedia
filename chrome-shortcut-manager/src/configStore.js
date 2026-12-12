@@ -102,6 +102,15 @@ function saveExternalExtensions(list) {
   return save(config);
 }
 
+// Gói tiện ích thử nghiệm (phiếu 4b): [{ slug, name, version, folder, permissions, hostPermissions, hasKey, importedAt, updatedAt,
+//   profiles: { <dir>: { status: 'da-cai'|'can-lam-tay'|'loi', version, at, note } } }]
+function getDevPackages() { const l = load().devPackages; return Array.isArray(l) ? l : []; }
+function saveDevPackages(list) {
+  const config = load();
+  config.devPackages = Array.isArray(list) ? list : [];
+  return save(config);
+}
+
 function getSocialSites() { return load().socialSites || null; }
 function saveSocialSites(sites) {
   const config = load();
@@ -139,6 +148,7 @@ module.exports = {
   getSocialSites, saveSocialSites,
   getExtPolicy, saveExtPolicy,
   getExternalExtensions, saveExternalExtensions,
+  getDevPackages, saveDevPackages,
   renameGroupInProfiles,
   getConfig,
   DEFAULT_GROUPS

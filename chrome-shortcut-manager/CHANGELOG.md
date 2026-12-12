@@ -2,6 +2,13 @@
 
 Tất cả thay đổi theo từng phiên bản.
 
+## v1.11.13
+- **Gói tiện ích thử nghiệm: cài, tải lại, gỡ tiện ích nhà phát triển cho nhóm Chrome đang lọc** (phiếu 4b).
+  - Menu "Chức năng" → "Gói tiện ích thử nghiệm". Nhập gói từ thư mục hoặc file .zip (giải nén bằng PowerShell Expand-Archive), kiểm `manifest.json` (name, version, manifest_version 2 hoặc 3), lưu vào `%LOCALAPPDATA%\UP Media\Chrome Manager\goi-tien-ich\<slug>\`. Cập nhật gói ghi đè cùng thư mục (giữ mã tiện ích; tên gói phải trùng).
+  - Cài / tải lại / gỡ chạy lần lượt từng Chrome bằng UI Automation của Windows: gõ `chrome://extensions` vào ô địa chỉ (kiểm lại giá trị ô địa chỉ), bật Chế độ nhà phát triển, bấm "Tải tiện ích đã giải nén" và điền hộp chọn thư mục, kiểm lại bằng ô tìm; chỉ dùng mã phần tử cố định nên chạy cả giao diện tiếng Việt và tiếng Anh. Gỡ chỉ khi lọc ra đúng 1 thẻ.
+  - Đóng các tab Claude.ai do tiện ích Claude tự mở. Chrome khóa bị bỏ qua. Chrome do app mở thì đóng êm sau khi xong (đóng cửa sổ, không diệt tiến trình); Chrome đang mở sẵn giữ nguyên. Lỗi thì đánh dấu "cần làm tay" kèm hướng dẫn, chạy tiếp Chrome sau; có nút Dừng.
+  - Module mới `src/devPackages.js`, `src/extAutomation.js`, `renderer/devPkgUi.js`; thêm test hàm thuần.
+
 ## v1.11.12
 - **Nhớ kết quả Social Cache qua các lần khởi động lại và quét lại** (phiếu 3).
   - Trước đây số Social chỉ nằm trong bộ nhớ nên sau khi app tự cập nhật hoặc bấm "Quét lại" mọi số về 0 dù "Lần cuối" vẫn ghi giờ cũ. Nay kết quả được lưu trong localStorage (`upm_social_cache_v1`) và khôi phục sau mỗi lần quét danh sách Chrome.
