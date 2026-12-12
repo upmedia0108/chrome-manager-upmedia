@@ -14,7 +14,7 @@ UP Core PM (tên cũ Chrome Manager by UP Media): phần mềm Windows quản l�
 - Phiếu: Issue của kho riêng tư `UP-Media-Agency/up-core-pm-phieu` (kho mã này Public, nên phiếu không để ở đây); nhật ký là lịch sử Issue, PR. Lệnh: `gh issue view <số> -R UP-Media-Agency/up-core-pm-phieu`.
 - Không ghi vào kho mã, PR, lời commit: mã khóa, tên máy, tên nhân sự, email, thông tin nội bộ. Kho này ai cũng đọc được.
 - Nhánh `phieu/<số>-<tên-ngắn>` Claude tạo từ `main` vừa kéo; Claude commit, đẩy, mở PR có số phiếu ở tiêu đề, gộp theo mục 5. Không ai đẩy thẳng `main`; hook `pre-push` trên máy chặn.
-- Bản clone trong `D:\Vibe-coding`: `chrome-manager-upmedia-codex` (Codex sửa file), `chrome-manager-upmedia-kiem` (Claude kiểm), `chrome-manager-upmedia` (bản của Claude).
+- Bản clone ở ổ D (dời từ `D:\Vibe-coding\chrome-manager-upmedia*` ngày 12/12/2026): `D:\up-core-pm` (bản của Claude), `D:\up-core-pm-codex` (người code sửa file), `D:\up-core-pm-kiem` (Claude kiểm).
 - Lời commit tiếng Anh, nói WHAT và WHY, ghi số phiếu. Không ghi model id nội bộ.
 - Luồng đẩy cũ (`day-len-github.bat`, `CAI-DAT-LAN-DAU.bat`, icon "Đẩy bản mới UP Media") đã gỡ ở phiếu 2; không dựng lại.
 
