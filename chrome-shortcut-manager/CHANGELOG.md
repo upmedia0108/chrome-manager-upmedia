@@ -2,6 +2,10 @@
 
 Tất cả thay đổi theo từng phiên bản.
 
+## v2.2.0
+- Máy chủ có nút "Hạn mức hsa" ở thanh trên: xem bảng hạn mức hsa ngay trong app (nút "Làm mới"), mở bảng hsa ở rìa màn hình khi đang tắt. Máy con không có nút này.
+  - Kỹ thuật (phiếu ucp-3): mô-đun mới `modules/han-muc/` (`vaiTro: ["may-chu"]`), 3 kênh `han-muc-trang-thai`, `han-muc-doc`, `han-muc-mo-bang`. Không chép logic hsa: chạy `bang_han_muc.py --in` bằng tiến trình con (hết hạn 60 giây, diệt cây tiến trình khi quá hạn, chặn chạy chồng), nhật ký chỉ ghi số dòng, thời gian, mã thoát. Mở bảng qua lối tắt Startup bằng `explorer.exe` (không mang quyền Administrator); thiếu lối tắt mà app đang chạy Administrator thì từ chối. Giao diện `renderer/hanMucUi.js` đưa chữ bằng `textContent`.
+
 ## v2.1.0
 - Tổ chức lại bên trong thành lõi và mô-đun (chuẩn bị dịch vụ nền). Cách dùng không đổi. Kết quả quét mạng xã hội, dung lượng bộ nhớ đệm, số lần mở chuyển sang kho trạng thái của app.
   - Kỹ thuật (phiếu ucp-2a): `main.js` chỉ còn vòng đời app, cửa sổ, menu, tự nâng quyền, tự cập nhật, khởi tạo lõi; lõi ở `core/` (vai trò máy, nhật ký, kho trạng thái, nạp mô-đun, kênh lõi); 76 kênh IPC quản lý Chrome chuyển nguyên văn sang `modules/chrome/`. Tên, tham số, giá trị trả về của 85 kênh cũ không đổi; thêm 3 kênh lõi `core-trang-thai-mo-dun`, `kho-doc`, `kho-ghi`. Chi tiết: `tài-liệu/KIEN-TRUC.md`.

@@ -100,5 +100,9 @@ contextBridge.exposeInMainWorld('app', {
   getModuleStatus: () => ipcRenderer.invoke('core-trang-thai-mo-dun'),
   stateGet: (khongGian, khoa, macDinh) => ipcRenderer.invoke('kho-doc', khongGian, khoa, macDinh),
   stateSet: (khongGian, khoa, giaTri) => ipcRenderer.invoke('kho-ghi', khongGian, khoa, giaTri),
+  // Mô-đun Hạn mức hsa (v2.2.0, chỉ máy chủ — kênh chưa đăng ký ở máy con, giao diện ẩn nút)
+  hanMucTrangThai: () => ipcRenderer.invoke('han-muc-trang-thai'),
+  hanMucDoc: () => ipcRenderer.invoke('han-muc-doc'),
+  hanMucMoBang: () => ipcRenderer.invoke('han-muc-mo-bang'),
 });
 }

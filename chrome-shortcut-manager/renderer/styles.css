@@ -701,3 +701,23 @@ textarea.np-input{min-height:64px;line-height:1.5}
 .dp-overlay-current{display:flex;align-items:center;gap:8px;font-size:12px;min-height:22px}
 .dp-overlay-summary{background:#fff;border:1px solid var(--upm-grey);border-radius:8px;padding:9px 10px;font-size:12px;font-weight:700;color:var(--upm-green);margin-top:8px}
 .dp-overlay-body .hidden{display:none}
+
+/* ── Hạn mức hsa (v2.2.0, mô-đun han-muc) ── */
+.header-icon-wrap.hidden{display:none}
+.modal-hanmuc{width:680px}
+.hm-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.hm-status{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.hm-status::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--upm-grey);flex-shrink:0}
+.hm-status.hm-on{color:var(--upm-green)}.hm-status.hm-on::before{background:var(--upm-green)}
+.hm-status.hm-off{color:#7a6a00}.hm-status.hm-off::before{background:var(--upm-yellow);border:1px solid #c9b23a}
+.hm-status.hm-err{color:var(--danger)}.hm-status.hm-err::before{background:var(--danger)}
+.hm-actions{display:flex;gap:8px}
+.hm-actions .hidden{display:none}
+#hm-mo-bang{background:var(--upm-yellow);color:var(--upm-green);border:1px solid var(--upm-yellow)}
+#hm-mo-bang:hover:not(:disabled){background:var(--upm-green);color:#fff;border-color:var(--upm-green)}
+.hm-text{font-family:Consolas,'Courier New',monospace;font-size:12px;line-height:1.5;white-space:pre;overflow:auto;max-height:52vh;min-height:120px;background:#fff;border:1px solid var(--upm-grey);border-radius:10px;padding:10px 12px;color:var(--text)}
+.hm-line{min-height:1.5em}
+.hm-line.hm-active{font-weight:800;color:var(--upm-green);background:rgba(255,230,109,.35);border-radius:4px}
+.hm-msg{white-space:pre-wrap;font-family:'Be Vietnam Pro','Segoe UI',sans-serif;color:var(--muted)}
+.hm-msg-err{color:var(--danger)}
+.hm-luc{font-size:11.5px;margin-top:6px}

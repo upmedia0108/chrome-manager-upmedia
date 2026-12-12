@@ -14,6 +14,9 @@ let lastScan = { machineCount: 0, missing: [] }; // kết quả so sánh "Chrome
 
 // ── Changelog — lịch sử phiên bản (mới nhất lên đầu) ──────
 const CHANGELOG = [
+  { v: '2.2.0', items: [
+    'Máy chủ có nút "Hạn mức hsa" ở thanh trên: xem bảng hạn mức hsa ngay trong app, bấm "Làm mới" để đọc lại, mở bảng hsa ở rìa màn hình khi đang tắt. Máy con không có nút này.',
+  ] },
   { v: '2.1.0', items: [
     'Tổ chức lại bên trong thành lõi và mô-đun (chuẩn bị dịch vụ nền). Cách dùng không đổi. Kết quả quét mạng xã hội, dung lượng bộ nhớ đệm, số lần mở chuyển sang kho trạng thái của app.',
   ] },
