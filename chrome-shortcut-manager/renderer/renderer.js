@@ -14,6 +14,9 @@ let lastScan = { machineCount: 0, missing: [] }; // kết quả so sánh "Chrome
 
 // ── Changelog — lịch sử phiên bản (mới nhất lên đầu) ──────
 const CHANGELOG = [
+  { v: '2.3.0', items: [
+    'Nút "Thông số máy" ở thanh trên: đọc cấu hình máy (Windows, CPU, RAM, ổ cứng, card màn hình, pin), chấm mức Tốt / Trung bình / Yếu kèm lý do. Bấm "Sao chép báo cáo" để gửi Sếp qua Fiine, hoặc "Lưu file ra Desktop".',
+  ] },
   { v: '2.2.0', items: [
     'Máy chủ có nút "Hạn mức hsa" ở thanh trên: xem bảng hạn mức hsa ngay trong app, bấm "Làm mới" để đọc lại, mở bảng hsa ở rìa màn hình khi đang tắt. Máy con không có nút này.',
   ] },

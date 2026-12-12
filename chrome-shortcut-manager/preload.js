@@ -104,5 +104,9 @@ contextBridge.exposeInMainWorld('app', {
   hanMucTrangThai: () => ipcRenderer.invoke('han-muc-trang-thai'),
   hanMucDoc: () => ipcRenderer.invoke('han-muc-doc'),
   hanMucMoBang: () => ipcRenderer.invoke('han-muc-mo-bang'),
+  // Mô-đun Thông số máy (v2.3.0, máy chủ và máy con): đọc cấu hình máy, sao chép / lưu báo cáo lần đọc gần nhất
+  thongSoMayDoc: (opts) => ipcRenderer.invoke('thong-so-may-doc', opts),
+  thongSoMaySaoChep: () => ipcRenderer.invoke('thong-so-may-sao-chep'),
+  thongSoMayLuu: () => ipcRenderer.invoke('thong-so-may-luu'),
 });
 }
