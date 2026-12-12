@@ -14,6 +14,14 @@
 | 12/12/2026 | **v2.0.17** | `dd79bbd` | v2.0.17 | Máy chủ | Sếp | Đạt — đã cài và nghiệm thu bản UP Core PM 2.0 |
 | 12/12/2026 | **v2.1.18** | `e46555c` | v2.1.18 | Máy chủ | Sếp | Đạt — phiếu ucp-2a (lõi + mô-đun): mở app đủ thẻ, mở Chrome, khóa bằng mã, Social còn sau khi mở lại, xuất Excel |
 | 12/12/2026 | **v2.2.19** | `3b57360` | v2.2.19 | Máy chủ | Sếp | Đạt — phiếu ucp-3 (mô-đun Hạn mức hsa): nút Hạn mức hsa hiện ở máy chủ, bảng đọc đủ dòng, "Mở bảng hsa" mở lại bảng ở rìa màn hình |
+| _(chờ)_ | **v2.4.x** | _(chờ gộp)_ | _(chờ CI)_ | Máy chủ + một máy con | — | ⏳ CHƯA nghiệm thu — phiếu ucp-8 (mô-đun Thông số máy), xem mục dưới |
+
+## Chờ nghiệm thu: v2.4.0 — mô-đun Thông số máy (phiếu ucp-8)
+
+- [ ] Máy chủ: cập nhật app, thấy nút Thông số máy (biểu tượng màn hình) ở thanh trên; bấm vào tự đọc, hiện đủ nhóm (Máy, Windows, CPU, RAM, Ổ cứng, Phân vùng, Card màn hình, Pin), mức chung hợp lý với máy
+- [ ] "Sao chép báo cáo" → dán vào Fiine ra đúng báo cáo (tiếng Việt có dấu, đầu dòng gạch)
+- [ ] "Lưu file ra Desktop" → có tệp `Thông số máy - <tên máy> - <ngày>.txt` trên Desktop, mở bằng Notepad đọc đúng dấu
+- [ ] Một máy con: cũng thấy nút và đọc được (mô-đun chạy ở cả hai vai trò)
 
 ## Hạng mục cần nghiệm thu trên Windows thật (bản v1.8.50 → v1.8.56)
 

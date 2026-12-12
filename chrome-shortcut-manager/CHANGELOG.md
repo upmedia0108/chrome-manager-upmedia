@@ -2,6 +2,10 @@
 
 Tất cả thay đổi theo từng phiên bản.
 
+## v2.4.0
+- Nút "Thông số máy" ở thanh trên (mọi máy): đọc cấu hình máy (Windows, CPU, RAM, ổ cứng, phân vùng, card màn hình, pin), chấm mức Tốt / Trung bình / Yếu kèm lý do; "Sao chép báo cáo" để gửi Sếp qua Fiine, "Lưu file ra Desktop".
+  - Kỹ thuật (phiếu ucp-8): mô-đun mới `modules/thong-so-may/` (`vaiTro: ["may-chu", "may-con"]`), 3 kênh `thong-so-may-doc`, `thong-so-may-sao-chep`, `thong-so-may-luu`. Một script PowerShell (`-EncodedCommand`, không cần quyền Administrator) in một dòng JSON, mỗi phần lỗi riêng thành null; quá 40 giây thì `taskkill /T /F`; chặn chạy chồng. Không thu tên người dùng Windows, số sê-ri, MAC, IP, phần mềm, lịch sử. Độ chai pin dự phòng bằng `powercfg /batteryreport` ra tệp tạm (xóa ngay). Nhật ký chỉ ghi thời gian, kết quả, mã thoát. Sao chép, lưu dùng báo cáo lần đọc gần nhất (giao diện không gửi chữ xuống). Giao diện `renderer/thongSoMayUi.js` chỉ dùng `textContent`.
+
 ## v2.2.0
 - Máy chủ có nút "Hạn mức hsa" ở thanh trên: xem bảng hạn mức hsa ngay trong app (nút "Làm mới"), mở bảng hsa ở rìa màn hình khi đang tắt. Máy con không có nút này.
   - Kỹ thuật (phiếu ucp-3): mô-đun mới `modules/han-muc/` (`vaiTro: ["may-chu"]`), 3 kênh `han-muc-trang-thai`, `han-muc-doc`, `han-muc-mo-bang`. Không chép logic hsa: chạy `bang_han_muc.py --in` bằng tiến trình con (hết hạn 60 giây, diệt cây tiến trình khi quá hạn, chặn chạy chồng), nhật ký chỉ ghi số dòng, thời gian, mã thoát. Mở bảng qua lối tắt Startup bằng `explorer.exe` (không mang quyền Administrator); thiếu lối tắt mà app đang chạy Administrator thì từ chối. Giao diện `renderer/hanMucUi.js` đưa chữ bằng `textContent`.

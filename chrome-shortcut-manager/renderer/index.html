@@ -393,6 +393,33 @@
   </div>
 </div>
 
+<!-- Modal: Thông số máy (v2.4.0, mô-đun thong-so-may) -->
+<div id="modal-thongsomay" class="modal-overlay hidden">
+  <div class="modal modal-thongsomay">
+    <div class="modal-header">
+      <h2>Thông số <span>máy</span></h2>
+      <button class="modal-close" id="modal-thongsomay-close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="tsm-bar">
+        <span id="tsm-muc" class="tsm-muc hidden"></span>
+        <div class="tsm-actions">
+          <button class="btn btn-sm" id="tsm-sao-chep" disabled>Sao chép báo cáo</button>
+          <button class="btn btn-sm" id="tsm-luu" disabled>Lưu file ra Desktop</button>
+          <button class="btn btn-primary btn-sm" id="tsm-doc-lai">Đọc lại</button>
+        </div>
+      </div>
+      <div id="tsm-dang-doc" class="tsm-dang-doc hidden">Đang đọc thông số (khoảng 5–20 giây)…</div>
+      <ul id="tsm-ly-do" class="tsm-ly-do"></ul>
+      <div id="tsm-bang" class="tsm-bang"></div>
+      <div id="tsm-luc" class="text-muted hm-luc"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" id="btn-close-thongsomay">Đóng</button>
+    </div>
+  </div>
+</div>
+
 <!-- Modal: Phím tắt -->
 <div id="modal-shortcuts" class="modal-overlay hidden">
   <div class="modal modal-md">
@@ -444,6 +471,11 @@
       <div class="header-icon-wrap hidden" id="hanmuc-btn-wrap">
         <button class="header-icon-btn" id="btn-hanmuc" title="Hạn mức hsa" aria-label="Hạn mức hsa">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        </button>
+      </div>
+      <div class="header-icon-wrap hidden" id="thongsomay-btn-wrap">
+        <button class="header-icon-btn" id="btn-thongsomay" title="Thông số máy" aria-label="Thông số máy">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
         </button>
       </div>
     </div>
@@ -583,5 +615,6 @@
 <script src="renderer.js"></script>
 <script src="devPkgUi.js"></script>
 <script src="hanMucUi.js"></script>
+<script src="thongSoMayUi.js"></script>
 </body>
 </html>

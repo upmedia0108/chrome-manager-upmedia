@@ -1,6 +1,6 @@
 // Bài chặn hợp đồng IPC (ucp v2.1.0): mọi kênh renderer gọi trong preload.js phải được lõi + mô-đun đăng ký
 // đúng một lần. Giả lập electron, nạp lõi (core/kenh-loi.js) + mô-đun thật trong modules/ với vai trò may-chu
-// (máy chủ nạp đủ mô-đun: chrome + han-muc; máy con không có kênh han-muc — xem test/hanMuc.test.js).
+// (máy chủ nạp đủ mô-đun: chrome + han-muc + thong-so-may; máy con không có kênh han-muc — xem test/hanMuc.test.js).
 // Chạy: npm test
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -13,6 +13,7 @@ const GOC = path.join(__dirname, '..');
 const KENH_CU = 85;
 const KENH_LOI_MOI = ['core-trang-thai-mo-dun', 'kho-doc', 'kho-ghi'];
 const KENH_HAN_MUC = ['han-muc-trang-thai', 'han-muc-doc', 'han-muc-mo-bang'];
+const KENH_THONG_SO_MAY = ['thong-so-may-doc', 'thong-so-may-sao-chep', 'thong-so-may-luu'];
 
 // ── Kênh renderer dùng, đọc từ preload.js ──
 function kenhTrongPreload() {
@@ -118,6 +119,9 @@ test('hợp đồng IPC: mọi kênh trong preload.js được lõi + mô-đun (
   const hanMuc = boNap.trangThaiMoDun().find(m => m.ten === 'han-muc');
   assert.ok(hanMuc, 'không thấy mô-đun han-muc');
   assert.strictEqual(hanMuc.trangThai, 'chay', `mô-đun han-muc lỗi: ${hanMuc.loi}`);
+  const thongSoMay = boNap.trangThaiMoDun().find(m => m.ten === 'thong-so-may');
+  assert.ok(thongSoMay, 'không thấy mô-đun thong-so-may');
+  assert.strictEqual(thongSoMay.trangThai, 'chay', `mô-đun thong-so-may lỗi: ${thongSoMay.loi}`);
 
   const daDangKy = [...electronGia.ipcMain.kenh.keys()];
   const { invoke, send } = kenhTrongPreload();
@@ -130,10 +134,12 @@ test('hợp đồng IPC: mọi kênh trong preload.js được lõi + mô-đun (
   const thua = daDangKy.filter(k => !invoke.includes(k));
   assert.deepStrictEqual(thua, [], 'kênh đăng ký mà preload không gọi');
 
-  // Đủ 85 kênh cũ + 3 kênh lõi mới + 3 kênh mô-đun han-muc = 91; 12 kênh lõi, 76 kênh mô-đun Chrome, 3 kênh han-muc
-  assert.strictEqual(daDangKy.length, KENH_CU + KENH_LOI_MOI.length + KENH_HAN_MUC.length);
-  assert.strictEqual(daDangKy.length, 91);
+  // Đủ 85 kênh cũ + 3 kênh lõi mới + 3 kênh han-muc + 3 kênh thong-so-may = 94;
+  // 12 kênh lõi, 76 kênh mô-đun Chrome, 3 kênh han-muc, 3 kênh thong-so-may (v2.4.0)
+  assert.strictEqual(daDangKy.length, KENH_CU + KENH_LOI_MOI.length + KENH_HAN_MUC.length + KENH_THONG_SO_MAY.length);
+  assert.strictEqual(daDangKy.length, 94);
   assert.deepStrictEqual(boNap.kenhCua('han-muc').sort(), [...KENH_HAN_MUC].sort());
+  assert.deepStrictEqual(boNap.kenhCua('thong-so-may').sort(), [...KENH_THONG_SO_MAY].sort());
   for (const k of KENH_LOI_MOI) assert.ok(invoke.includes(k), `preload thiếu ${k}`);
   assert.strictEqual(KENH_LOI.length, 12);
   assert.strictEqual(boNap.kenhCua('chrome').length, KENH_CU - (KENH_LOI.length - KENH_LOI_MOI.length));
