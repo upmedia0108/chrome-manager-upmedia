@@ -24,6 +24,14 @@
   const pkgOf = slug => packages.find(p => p.slug === slug) || null;
   const dupDirs = pkg => Object.entries((pkg && pkg.profiles) || {}).filter(([, v]) => v && Array.isArray(v.dupIds) && v.dupIds.length).map(([d]) => d);
   const installedDirs = pkg => Object.entries((pkg && pkg.profiles) || {}).filter(([, v]) => v && v.status === 'da-cai').map(([d]) => d);
+  const formatDuration = ms => {
+    const value = Math.max(0, Number(ms) || 0);
+    if (value < 10000) return 'dưới 10 giây';
+    const total = Math.ceil(value / 10000) * 10;
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    return minutes ? `khoảng ${minutes} phút${seconds ? ` ${seconds} giây` : ''}` : `khoảng ${seconds} giây`;
+  };
 
   async function load() {
     const r = await window.app.devPkgList();
@@ -205,8 +213,8 @@
     const r = await window.app.devPkgRun(job.slug, job.action, job.dirs);
     if (!r.success) { showToast(r.error || 'Không chạy được', 'error'); return; }
     running = true;
-    progress = { slug: job.slug, action: job.action, order: job.dirs.slice(), rows: {}, done: false };
-    job.dirs.forEach(d => { progress.rows[d] = { name: nameOf(d), state: 'cho', note: '' }; });
+    progress = { slug: job.slug, action: job.action, order: job.dirs.slice(), rows: {}, done: false, doneCount: 0, total: job.dirs.length, elapsedMs: 0, etaMs: 0, etaIsGuess: true, progressRatio: 0 };
+    job.dirs.forEach(d => { progress.rows[d] = { name: nameOf(d), state: 'cho', note: '', durationMs: null }; });
     renderProgress();
     render();
   }
@@ -219,11 +227,18 @@
     if (wasHidden) { try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch { /* bỏ qua */ } }
     const rows = progress.order.map(d => {
       const r = progress.rows[d];
-      return `<tr class="dp-st-${eh(r.state)}"><td>${eh(r.name)}</td><td>${eh(STATE_LABEL[r.state] || r.state)}</td><td class="dp-note-cell">${eh(r.note || '')}</td></tr>`;
+      return `<tr class="dp-st-${eh(r.state)}"><td>${eh(r.name)}</td><td>${eh(STATE_LABEL[r.state] || r.state)}</td><td>${r.durationMs == null ? '—' : eh(formatDuration(r.durationMs))}</td><td class="dp-note-cell">${eh(r.note || '')}</td></tr>`;
     }).join('');
+    const ratio = progress.done ? 1 : Math.max(0, Math.min(1, Number(progress.progressRatio) || 0));
+    const percent = Math.round(ratio * 100);
+    const current = progress.currentName ? `<div class="dp-current-step"><span class="dp-spinner"></span><b>${eh(progress.currentName)}</b> · ${eh(progress.stepLabel || 'Đang xử lý')}</div>` : '';
+    const eta = progress.done ? `Tổng thời gian: ${eh(formatDuration(progress.elapsedMs))}` : `${progress.etaIsGuess ? 'Ước tính còn ' : 'Còn '}${eh(formatDuration(progress.etaMs))} · đã chạy ${eh(formatDuration(progress.elapsedMs))}`;
     box.innerHTML = `
-      <div class="dp-box-title">${eh(ACTION_LABEL[progress.action] || '')}: tiến độ ${progress.done ? '(đã kết thúc)' : '(đang chạy, không dùng chuột và bàn phím)'}</div>
-      <table class="dp-table"><thead><tr><th>Chrome</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="dp-box-title">${eh(ACTION_LABEL[progress.action] || '')}: tiến độ ${progress.done ? '(đã kết thúc)' : '(đang chạy)'}</div>
+      <div class="dp-progress-track"><div class="dp-progress-fill" style="width:${percent}%"></div></div>
+      <div class="dp-progress-meta"><span>${progress.doneCount || 0}/${progress.total || progress.order.length} Chrome · ${eta}</span><b>${percent}%</b></div>
+      ${progress.done ? '' : `<div class="dp-no-input">Không dùng chuột và bàn phím cho tới khi xong</div>${current}`}
+      <table class="dp-table"><thead><tr><th>Chrome</th><th>Trạng thái</th><th>Thời gian</th><th>Ghi chú</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="dp-box-actions">
         ${progress.done ? '<button class="btn btn-outline" id="dp-progress-close">Ẩn bảng tiến độ</button>' : '<button class="btn btn-danger" id="dp-stop">Dừng sau Chrome đang làm</button>'}
       </div>`;
@@ -237,7 +252,10 @@
     if (!d) return;
     if (d.state === 'ket-thuc') {
       running = false;
-      if (progress && progress.slug === d.slug) { progress.done = true; renderProgress(); }
+      if (progress && progress.slug === d.slug) {
+        Object.assign(progress, { done: true, counts: d.counts || {}, doneCount: d.doneCount, total: d.total, elapsedMs: d.elapsedMs, etaMs: 0, progressRatio: 1, currentName: '', stepLabel: '' });
+        renderProgress();
+      }
       const c = d.counts || {};
       const parts = Object.keys(c).map(k => `${STATE_LABEL[k] || k}: ${c[k]}`);
       if (typeof showToast === 'function') showToast(`${ACTION_LABEL[d.action] || 'Chạy'} xong. ${parts.join(', ')}`, (c['can-lam-tay'] || c.loi) ? 'warning' : 'success');
@@ -245,7 +263,11 @@
       return;
     }
     if (!progress || progress.slug !== d.slug) return;
-    progress.rows[d.dir] = { name: d.name || nameOf(d.dir), state: d.state, note: d.note || '' };
+    Object.assign(progress, {
+      doneCount: d.doneCount, total: d.total, elapsedMs: d.elapsedMs, etaMs: d.etaMs, etaIsGuess: d.etaIsGuess,
+      progressRatio: d.progressRatio, currentName: d.state === 'dang-lam' ? (d.name || nameOf(d.dir)) : '', stepLabel: d.stepLabel || '',
+    });
+    progress.rows[d.dir] = { ...(progress.rows[d.dir] || {}), name: d.name || nameOf(d.dir), state: d.state, note: d.note || '', durationMs: d.durationMs == null ? null : d.durationMs };
     renderProgress();
   }
 
